@@ -1,5 +1,5 @@
 {
-  "_doc": "Colonie 0 — valeurs d'équilibrage V0.2. Distances en px (monde), temps en ms, vitesses en px/s.",
+  "_doc": "Colonie 0 — valeurs d'équilibrage V0.3. Distances en px (monde), temps en ms, vitesses en px/s.",
   "world": {
     "width": 3000,
     "height": 3000
@@ -38,8 +38,6 @@
     "poolSize": 200
   },
   "nights": {
-    "firstNightDelayMs": 2000,
-    "pauseBetweenNightsMs": 6000,
     "rampeursFirstNight": 10,
     "rampeursPerNight": 6,
     "spawnIntervalFirstNightMs": 1400,
@@ -51,7 +49,74 @@
     "hpBonusPerNight": 0.07,
     "speedBonusPerNight": 0.02,
     "spawnDistanceFromGenerator": 1100,
-    "maxAlive": 150
+    "maxAlive": 150,
+    "darkness": 0.5
+  },
+  "day": {
+    "durationMs": 75000,
+    "warningMs": 10000,
+    "duskDarkness": 0.2
+  },
+  "scrap": {
+    "magnetRadius": 120,
+    "pickupRadius": 24,
+    "magnetSpeed": 380,
+    "magnetAcceleration": 900,
+    "maxPiecesPerDrop": 6,
+    "dropSpread": 45,
+    "rampeurDropChance": 0.5,
+    "rampeurDropAmount": 1,
+    "poolSize": 250
+  },
+  "resources": {
+    "_doc": "Distances mesurées depuis le générateur. scrap = ferraille lâchée à la destruction.",
+    "minSpacing": 130,
+    "types": {
+      "rocher": {
+        "hp": 40,
+        "scrap": 2,
+        "radius": 22,
+        "count": 16,
+        "minDistance": 220,
+        "maxDistance": 900,
+        "guards": 0
+      },
+      "carcasse": {
+        "hp": 70,
+        "scrap": 5,
+        "radius": 26,
+        "count": 10,
+        "minDistance": 450,
+        "maxDistance": 1250,
+        "guards": 0
+      },
+      "epave": {
+        "hp": 120,
+        "scrap": 10,
+        "radius": 30,
+        "count": 8,
+        "minDistance": 650,
+        "maxDistance": 1380,
+        "guards": 0
+      },
+      "grosseEpave": {
+        "hp": 400,
+        "scrap": 35,
+        "radius": 56,
+        "count": 4,
+        "minDistance": 1000,
+        "maxDistance": 1360,
+        "guards": 4
+      }
+    },
+    "newPerDay": {
+      "rocher": 4,
+      "carcasse": 2,
+      "epave": 1,
+      "grosseEpave": 1
+    },
+    "guardAggroRadius": 260,
+    "guardLeashRadius": 650
   },
   "controls": {
     "joystickRadius": 70,

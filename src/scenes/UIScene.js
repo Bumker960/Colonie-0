@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import BALANCE from '../config/balance.json';
-import { DPR } from '../display.js';
+import { DPR, TS } from '../display.js';
 import { VirtualJoystick } from '../input/VirtualJoystick.js';
 
 const { hero: H, generator: G, controls: C } = BALANCE;
@@ -34,7 +34,10 @@ export class UIScene extends Phaser.Scene {
     this.infoText = this.add.text(16, 38, '', style(14, '#b9c7cf'));
     this.heroLabel = this.add.text(0, 6, 'Héros', style(12, '#b9c7cf'));
     this.genLabel = this.add.text(0, 6, 'Générateur', style(12, '#b9c7cf'));
-    this.version = this.add.text(0, 8, 'V0.2.1', style(11, '#7d8f99')).setOrigin(1, 0);
+    this.version = this.add.text(0, 8, 'V0.3', style(11, '#7d8f99')).setOrigin(1, 0);
+    this.scrapIcon = this.add.image(0, 0, 'scrap', 0).setScale(1.3 / TS);
+    this.scrapText = this.add.text(0, 0, '0', style(20, '#ffd678')).setOrigin(1, 0.5);
+    this.lastScrap = 0;
     this.bannerTitle = this.add.text(0, 0, '', style(34, '#ffffff')).setOrigin(0.5).setAlpha(0);
     this.bannerSub = this.add.text(0, 0, '', style(16, '#e8eef0')).setOrigin(0.5).setAlpha(0);
 
@@ -62,9 +65,22 @@ export class UIScene extends Phaser.Scene {
       this.nightText.setText(`Nuit ${g$.night}`);
       this.infoText.setText(`Rampeurs restants : ${active}   ☠ ${g$.kills}`);
     } else {
-      this.nightText.setText(g$.night === 0 ? 'Crépuscule' : `Nuits survécues : ${g$.nightsSurvived}`);
-      const s = Math.max(0, Math.ceil((g$.nextNightAt - g$.time.now) / 1000));
-      this.infoText.setText(`Nuit ${g$.night + 1} dans ${s} s   ☠ ${g$.kills}`);
+      this.nightText.setText(`Jour ${g$.day}`);
+      const s = Math.max(0, Math.ceil((g$.dayEndsAt - g$.time.now) / 1000));
+      const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      this.infoText.setText(`Nuit ${g$.night + 1} dans ${clock}   ☠ ${g$.kills}`);
+      this.infoText.setColor(g$.duskWarned ? '#ff8a6b' : '#b9c7cf');
+    }
+    if (g$.state !== 'day') this.infoText.setColor('#b9c7cf');
+
+    // Compteur de ferraille (petit rebond à chaque ramassage)
+    this.scrapText.setPosition(W - 16, 44).setText(String(g$.scrap.total));
+    this.scrapIcon.setPosition(W - 30 - this.scrapText.width, 44);
+    if (g$.scrap.total !== this.lastScrap) {
+      this.lastScrap = g$.scrap.total;
+      this.tweens.killTweensOf(this.scrapText);
+      this.scrapText.setScale(1.3);
+      this.tweens.add({ targets: this.scrapText, scale: 1, duration: 150 });
     }
 
     // Barres de vie (en haut, au centre)
@@ -134,7 +150,7 @@ export class UIScene extends Phaser.Scene {
     const t = (y, txt, size, color) => this.add.text(W / 2, y, txt, this.style(size, color)).setOrigin(0.5);
     t(HH * 0.3, 'Partie perdue', 38, '#ff6b6b');
     t(HH * 0.3 + 44, g$.overReason, 18, '#e8eef0');
-    t(HH * 0.3 + 84, `Nuits survécues : ${g$.nightsSurvived}   ·   Rampeurs tués : ${g$.kills}`, 18, '#ffffff');
+    t(HH * 0.3 + 84, `Nuits survécues : ${g$.nightsSurvived}   ·   Rampeurs tués : ${g$.kills}   ·   Ferraille : ${g$.scrap.total}`, 18, '#ffffff');
     const again = t(HH * 0.3 + 140, 'Touchez l\'écran pour rejouer', 16, '#ffc857').setAlpha(0);
 
     // Petit délai pour éviter de relancer par un tap involontaire

@@ -17,6 +17,7 @@ export class BootScene extends Phaser.Scene {
     this.makeProjectiles();
     this.makeGround();
     this.makeDecor();
+    this.makeResources();
     this.makeVignette();
 
     this.anims.create({
@@ -396,6 +397,133 @@ export class BootScene extends Phaser.Scene {
       ctx.beginPath();
       ctx.moveTo(-13, -6); ctx.lineTo(9, -8); ctx.lineTo(13, 2); ctx.lineTo(-4, 7); ctx.lineTo(-12, 3);
       ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  // ---------- Ressources à détruire (lâchent de la ferraille) ----------
+  makeResources() {
+    const E = BootScene.ellipse;
+    const RR = BootScene.roundRect;
+    const blob = (ctx, cx, cy, radii) => {
+      ctx.beginPath();
+      radii.forEach((r, k) => {
+        const a = (Math.PI * 2 * k) / radii.length;
+        ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      });
+      ctx.closePath();
+    };
+
+    // Rocher (taille de base 64 px)
+    this.canvas('res-rocher', 64, 64, (ctx) => {
+      const r = [24, 27, 22, 25, 28, 23, 26, 21];
+      blob(ctx, 35, 37, r); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
+      blob(ctx, 32, 32, r); ctx.fillStyle = '#6e6256'; ctx.fill();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = '#2a221b'; ctx.stroke();
+      blob(ctx, 28, 27, r.map((v) => v * 0.55)); ctx.fillStyle = 'rgba(255,240,220,0.13)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(30,22,16,0.6)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(22, 40); ctx.lineTo(31, 34); ctx.lineTo(38, 42); ctx.stroke();
+      // Éclats de métal pris dans la roche (indice de ferraille)
+      RR(ctx, 38, 22, 7, 4, 1, '#9aa6b0', '#2a221b', 1);
+      RR(ctx, 20, 30, 5, 3, 1, '#9aa6b0', '#2a221b', 1);
+    });
+
+    // Carcasse de créature (cage thoracique)
+    this.canvas('res-carcasse', 80, 80, (ctx) => {
+      E(ctx, 42, 44, 30, 18, 'rgba(0,0,0,0.3)');
+      ctx.lineCap = 'round';
+      const bone = (draw) => {
+        ctx.strokeStyle = '#3a3226'; ctx.lineWidth = 6; ctx.beginPath(); draw(); ctx.stroke();
+        ctx.strokeStyle = '#d9cfb6'; ctx.lineWidth = 3.5; ctx.beginPath(); draw(); ctx.stroke();
+      };
+      bone(() => { ctx.moveTo(12, 40); ctx.quadraticCurveTo(40, 34, 66, 40); });
+      for (let i = 0; i < 5; i++) {
+        const x = 22 + i * 9;
+        const len = 18 - Math.abs(i - 2) * 3;
+        bone(() => { ctx.moveTo(x, 38); ctx.quadraticCurveTo(x + 8, 38 - len, x + 3, 38 - len - 4); });
+        bone(() => { ctx.moveTo(x, 40); ctx.quadraticCurveTo(x + 8, 40 + len, x + 3, 40 + len + 4); });
+      }
+      E(ctx, 70, 40, 8, 7, '#d9cfb6', '#3a3226', 2.5);
+      E(ctx, 72, 37, 1.8, 1.8, '#3a3226');
+      E(ctx, 72, 43, 1.8, 1.8, '#3a3226');
+    });
+
+    // Épave (morceau de coque)
+    this.canvas('res-epave', 84, 84, (ctx) => {
+      ctx.save(); ctx.translate(42, 42);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(-26, -16, 58, 40);
+      ctx.beginPath();
+      ctx.moveTo(-30, -20); ctx.lineTo(18, -24); ctx.lineTo(30, -8); ctx.lineTo(26, 16); ctx.lineTo(4, 22);
+      ctx.lineTo(-8, 14); ctx.lineTo(-28, 18); ctx.closePath();
+      ctx.fillStyle = '#69737c'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#1f2428'; ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-28, -2); ctx.lineTo(28, -4); ctx.moveTo(-6, -22); ctx.lineTo(-4, 18); ctx.stroke();
+      [[-22, -14], [12, -16], [-22, 10], [20, 8]].forEach(([x, y]) => E(ctx, x, y, 1.8, 1.8, '#b8c2ca'));
+      // Rouille et tuyau tordu
+      E(ctx, 10, 8, 9, 6, 'rgba(170,90,40,0.55)');
+      ctx.strokeStyle = '#1f2428'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(-14, -8); ctx.quadraticCurveTo(-30, -30, -10, -34); ctx.stroke();
+      ctx.strokeStyle = '#8e979f'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(-14, -8); ctx.quadraticCurveTo(-30, -30, -10, -34); ctx.stroke();
+      ctx.restore();
+    });
+
+    // Grosse épave (section de vaisseau)
+    this.canvas('res-grosse', 160, 160, (ctx) => {
+      ctx.save(); ctx.translate(80, 80);
+      E(ctx, 6, 8, 62, 48, 'rgba(0,0,0,0.4)');
+      // Coque
+      ctx.beginPath();
+      ctx.moveTo(-62, -18); ctx.quadraticCurveTo(-40, -52, 20, -46); ctx.lineTo(52, -30); ctx.lineTo(64, 4);
+      ctx.lineTo(48, 34); ctx.lineTo(30, 30); ctx.lineTo(18, 46); ctx.lineTo(-22, 44); ctx.lineTo(-34, 30);
+      ctx.lineTo(-58, 26); ctx.closePath();
+      ctx.fillStyle = '#5a646d'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#1b1f23'; ctx.stroke();
+      // Plaques
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-58, 0); ctx.lineTo(60, -2);
+      ctx.moveTo(-20, -48); ctx.lineTo(-24, 44);
+      ctx.moveTo(24, -45); ctx.lineTo(22, 34);
+      ctx.stroke();
+      // Bandes jaunes et rouille
+      ctx.fillStyle = '#c9961f'; ctx.fillRect(-56, 6, 30, 7);
+      ctx.fillStyle = '#1b1f23';
+      for (let x = -54; x < -26; x += 8) ctx.fillRect(x, 6, 4, 7);
+      E(ctx, 34, -20, 14, 9, 'rgba(170,90,40,0.55)');
+      E(ctx, -38, -24, 10, 7, 'rgba(170,90,40,0.45)');
+      // Hublot et réacteur
+      E(ctx, 2, -22, 10, 8, '#1d2a33', '#1b1f23', 2.5);
+      E(ctx, 0, -24, 4, 3, 'rgba(140,220,255,0.6)');
+      E(ctx, 0, 20, 14, 14, '#2b3036', '#1b1f23', 2.5);
+      E(ctx, 0, 20, 8, 8, '#3d444b');
+      E(ctx, 0, 20, 3, 3, '#ff9a3c');
+      // Bord arraché
+      ctx.strokeStyle = '#1b1f23'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(48, 34); ctx.lineTo(42, 24); ctx.lineTo(54, 18); ctx.lineTo(46, 8); ctx.stroke();
+      ctx.restore();
+    });
+
+    // Morceaux de ferraille à ramasser (3 variantes)
+    this.sheet('scrap', 22, 22, 3, (ctx, i) => {
+      const glow = ctx.createRadialGradient(11, 11, 0, 11, 11, 11);
+      glow.addColorStop(0, 'rgba(255,214,120,0.55)');
+      glow.addColorStop(1, 'rgba(255,214,120,0)');
+      ctx.fillStyle = glow; ctx.fillRect(0, 0, 22, 22);
+      ctx.save(); ctx.translate(11, 11); ctx.rotate(i * 1.1);
+      ctx.lineWidth = 1.3; ctx.strokeStyle = '#1f2428';
+      if (i === 0) { // écrou
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) ctx.lineTo(Math.cos(k * Math.PI / 3) * 6, Math.sin(k * Math.PI / 3) * 6);
+        ctx.closePath(); ctx.fillStyle = '#c3ccd3'; ctx.fill(); ctx.stroke();
+        E(ctx, 0, 0, 2.2, 2.2, '#4a535b');
+      } else if (i === 1) { // plaque tordue
+        ctx.beginPath(); ctx.moveTo(-7, -4); ctx.lineTo(6, -6); ctx.lineTo(7, 3); ctx.lineTo(-5, 6); ctx.closePath();
+        ctx.fillStyle = '#a9b3bb'; ctx.fill(); ctx.stroke();
+        E(ctx, -2, 0, 1.3, 1.3, '#4a535b');
+      } else { // boulon
+        RR(ctx, -7, -2, 14, 4, 1.5, '#b7c0c7', '#1f2428', 1.3);
+        RR(ctx, -8, -4, 4, 8, 1, '#d6dde2', '#1f2428', 1.3);
+      }
       ctx.restore();
     });
   }
