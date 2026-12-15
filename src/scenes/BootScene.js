@@ -1,57 +1,413 @@
 import Phaser from 'phaser';
 import BALANCE from '../config/balance.json';
+import { TS } from '../display.js';
 
-// Génère des textures simples (placeholders) pour éviter toute dépendance à des assets.
+/**
+ * Génère toutes les textures du jeu avec l'API Canvas 2D (aucun fichier image à charger).
+ * Convention : les personnages sont dessinés tournés vers la droite (angle 0).
+ * Pour passer plus tard à de vrais sprites, il suffit de charger des images sous les mêmes clés.
+ */
 export class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
 
   create() {
-    const g = this.make.graphics({ x: 0, y: 0 }, false);
+    this.makeSoldier();
+    this.makeRampeur();
+    this.makeGenerator();
+    this.makeProjectiles();
+    this.makeGround();
+    this.makeDecor();
+    this.makeVignette();
 
-    // Héros : disque vert + canon
-    const hr = BALANCE.hero.radius;
-    g.fillStyle(0x6fd08c).fillCircle(hr + 10, hr + 10, hr);
-    g.fillStyle(0x2f6b45).fillCircle(hr + 10, hr + 10, hr * 0.55);
-    g.fillStyle(0xd8f5e0).fillRect(hr + 10, hr + 10 - 4, hr + 10, 8);
-    g.generateTexture('hero', (hr + 10) * 2, (hr + 10) * 2);
-    g.clear();
-
-    // Rampeur : corps violacé segmenté + yeux
-    const rr = BALANCE.rampeur.radius;
-    const s = rr * 2 + 8;
-    g.fillStyle(0x7a3b5e).fillEllipse(s / 2 - 6, s / 2, rr * 1.4, rr * 1.4);
-    g.fillStyle(0xa34d7c).fillCircle(s / 2 + 2, s / 2, rr * 0.85);
-    g.fillStyle(0xffd34d).fillCircle(s / 2 + rr * 0.55, s / 2 - 5, 3).fillCircle(s / 2 + rr * 0.55, s / 2 + 5, 3);
-    g.generateTexture('rampeur', s, s);
-    g.clear();
-
-    // Projectile
-    const br = BALANCE.weapon.bulletRadius;
-    g.fillStyle(0xfff2a8).fillCircle(br, br, br);
-    g.generateTexture('bullet', br * 2, br * 2);
-    g.clear();
-
-    // Générateur : hexagone avec noyau d'énergie
-    const gr = BALANCE.generator.radius;
-    const gs = (gr + 6) * 2;
-    const hex = (r) => Array.from({ length: 6 }, (_, i) => {
-      const a = Math.PI / 3 * i + Math.PI / 6;
-      return new Phaser.Math.Vector2(gs / 2 + Math.cos(a) * r, gs / 2 + Math.sin(a) * r);
+    this.anims.create({
+      key: 'hero-walk',
+      frames: this.anims.generateFrameNumbers('hero', { frames: [1, 0, 2, 0] }),
+      frameRate: 10,
+      repeat: -1,
     });
-    g.fillStyle(0x3a4b57).fillPoints(hex(gr), true);
-    g.lineStyle(4, 0x8fb3c7).strokePoints(hex(gr), true);
-    g.fillStyle(0x1d2830).fillPoints(hex(gr * 0.62), true);
-    g.fillStyle(0x5fd6ff).fillCircle(gs / 2, gs / 2, gr * 0.32);
-    g.fillStyle(0xe6fbff).fillCircle(gs / 2, gs / 2, gr * 0.14);
-    g.generateTexture('generator', gs, gs);
-    g.clear();
-
-    // Tuile de sol
-    g.fillStyle(0x121a21).fillRect(0, 0, 64, 64);
-    g.lineStyle(1, 0x1b2731).strokeRect(0, 0, 64, 64);
-    g.generateTexture('ground', 64, 64);
-    g.destroy();
+    this.anims.create({
+      key: 'rampeur-crawl',
+      frames: this.anims.generateFrameNumbers('rampeur', { frames: [0, 1] }),
+      frameRate: 6,
+      repeat: -1,
+    });
 
     this.scene.start('Game');
+    this.scene.launch('UI');
+  }
+
+  // ---------- Outils ----------
+  // Les dessins sont faits en « px du monde » ; le canvas est TS fois plus grand.
+  canvas(key, w, h, draw) {
+    const tex = this.textures.createCanvas(key, w * TS, h * TS);
+    const ctx = tex.getContext();
+    ctx.scale(TS, TS);
+    draw(ctx, w, h);
+    tex.refresh();
+    return tex;
+  }
+
+  // Feuille de sprites : `count` images de taille fw × fh côte à côte
+  sheet(key, fw, fh, count, drawFrame) {
+    const tex = this.textures.createCanvas(key, fw * count * TS, fh * TS);
+    const ctx = tex.getContext();
+    for (let i = 0; i < count; i++) {
+      ctx.save();
+      ctx.scale(TS, TS);
+      ctx.translate(i * fw, 0);
+      drawFrame(ctx, i, fw, fh);
+      ctx.restore();
+      tex.add(i, 0, i * fw * TS, 0, fw * TS, fh * TS);
+    }
+    tex.refresh();
+  }
+
+  static ellipse(ctx, x, y, rx, ry, fill, stroke, lw = 2) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); }
+  }
+
+  static roundRect(ctx, x, y, w, h, r, fill, stroke, lw = 2) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); }
+  }
+
+  // ---------- Soldat (vu de dessus, tourné vers la droite) ----------
+  makeSoldier() {
+    const E = BootScene.ellipse;
+    const RR = BootScene.roundRect;
+    const OUT = '#1b1f14';
+    // 0 : immobile, 1 : pied gauche devant, 2 : pied droit devant
+    // Dessiné sur une base de 72 px, agrandi ×1,3 dans une image de 112 px (place pour le fusil)
+    this.sheet('hero', 112, 112, 3, (ctx, frame) => {
+      ctx.translate(56, 56);
+      ctx.scale(1.3, 1.3);
+      ctx.translate(-36, -36);
+      const cx = 34;
+      const cy = 36;
+      // Ombre portée
+      E(ctx, cx + 3, cy + 4, 20, 17, 'rgba(0,0,0,0.35)');
+      // Bottes
+      const step = frame === 1 ? 7 : frame === 2 ? -7 : 0;
+      E(ctx, cx + step, cy - 8, 7, 4.5, '#2b2418', OUT, 1.5);
+      E(ctx, cx - step, cy + 8, 7, 4.5, '#2b2418', OUT, 1.5);
+      // Sac à dos
+      RR(ctx, cx - 19, cy - 10, 12, 20, 4, '#4a5230', OUT, 2);
+      RR(ctx, cx - 17, cy - 7, 4, 14, 2, '#3a4126');
+      // Torse / épaules
+      E(ctx, cx - 1, cy, 11, 16, '#5f6e3a', OUT, 2);
+      E(ctx, cx + 1, cy - 2, 7, 11, '#6d7d43');
+      // Bras (manches) : du haut des épaules jusqu'aux mains sur le fusil
+      const arm = (x0, y0, x1, y1) => {
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = OUT; ctx.lineWidth = 7.5;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        ctx.strokeStyle = '#5f6e3a'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      };
+      arm(cx + 1, cy + 12, cx + 12, cy + 7);
+      arm(cx + 1, cy - 11, cx + 24, cy + 5);
+      // Fusil (tenu à droite du corps, canon vers l'avant)
+      RR(ctx, cx - 3, cy + 3, 44, 5, 1.5, '#2a2e33', OUT, 1.5);
+      RR(ctx, cx + 6, cy + 2, 12, 7, 2, '#3f444b');
+      RR(ctx, cx + 13, cy + 7, 4, 6, 1, '#1d2024', OUT, 1);
+      RR(ctx, cx + 38, cy + 4, 8, 3, 1, '#111316');
+      // Mains
+      E(ctx, cx + 12, cy + 7, 3.4, 3.2, '#c99a6b', OUT, 1.2);
+      E(ctx, cx + 25, cy + 5.5, 3.4, 3.2, '#c99a6b', OUT, 1.2);
+      // Casque
+      E(ctx, cx, cy, 10, 10, '#6f7f45', OUT, 2);
+      E(ctx, cx + 2, cy - 2, 6, 5.5, '#84955a');
+      ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 6.5, Math.PI * 0.6, Math.PI * 1.4);
+      ctx.stroke();
+      // Visière / lunettes vers l'avant
+      RR(ctx, cx + 7, cy - 5, 4, 10, 2, '#7fd6e6', OUT, 1.2);
+    });
+  }
+
+  // ---------- Rampeur : larve extraterrestre à pattes ----------
+  makeRampeur() {
+    const E = BootScene.ellipse;
+    const OUT = '#26101d';
+    this.sheet('rampeur', 56, 56, 2, (ctx, frame) => {
+      const cx = 28;
+      const cy = 28;
+      E(ctx, cx + 2, cy + 4, 20, 13, 'rgba(0,0,0,0.35)');
+      // Pattes (alternent d'une image à l'autre)
+      ctx.strokeStyle = '#3d1a2e';
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      [-10, -2, 6].forEach((x, i) => {
+        const swing = ((i + frame) % 2 ? 4 : -4);
+        ctx.beginPath();
+        ctx.moveTo(cx + x, cy - 6); ctx.lineTo(cx + x + swing, cy - 16);
+        ctx.moveTo(cx + x, cy + 6); ctx.lineTo(cx + x - swing, cy + 16);
+        ctx.stroke();
+      });
+      // Segments du corps (arrière → avant)
+      const wob = frame ? 1 : -1;
+      E(ctx, cx - 14, cy + wob, 7, 6, '#7a2f5b', OUT, 2);
+      E(ctx, cx - 6, cy - wob, 9, 9, '#8f3a6b', OUT, 2);
+      E(ctx, cx + 4, cy + wob * 0.5, 10, 10, '#a0457a', OUT, 2);
+      // Taches dorsales
+      E(ctx, cx - 6, cy - wob, 3, 3, '#c9739f');
+      E(ctx, cx + 3, cy, 3.5, 3.5, '#c9739f');
+      // Tête et mandibules
+      ctx.strokeStyle = OUT;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + 18, cy - 5); ctx.quadraticCurveTo(cx + 25, cy - 4, cx + 24, cy + (frame ? -1 : 1));
+      ctx.moveTo(cx + 18, cy + 5); ctx.quadraticCurveTo(cx + 25, cy + 4, cx + 24, cy + (frame ? 1 : -1));
+      ctx.stroke();
+      E(ctx, cx + 14, cy, 7, 8, '#5c2245', OUT, 2);
+      // Yeux luisants
+      E(ctx, cx + 17, cy - 3.5, 2.2, 2.2, '#ffe14d');
+      E(ctx, cx + 17, cy + 3.5, 2.2, 2.2, '#ffe14d');
+    });
+
+    // Éclaboussure à la mort
+    this.canvas('splat', 48, 48, (ctx) => {
+      const g = ctx.createRadialGradient(24, 24, 2, 24, 24, 22);
+      g.addColorStop(0, 'rgba(230,255,140,1)');
+      g.addColorStop(0.5, 'rgba(160,210,70,0.9)');
+      g.addColorStop(1, 'rgba(120,170,40,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (Math.PI * 2 * i) / 10;
+        const r = i % 2 ? 12 : 22;
+        ctx.lineTo(24 + Math.cos(a) * r, 24 + Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+    });
+  }
+
+  // ---------- Générateur sur plateforme ----------
+  makeGenerator() {
+    const r = BALANCE.generator.radius;
+    const s = Math.ceil(r * 2 + 24);
+    this.canvas('generator', s, s, (ctx) => {
+      const c = s / 2;
+      const hex = (rad) => {
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i + Math.PI / 6;
+          ctx.lineTo(c + Math.cos(a) * rad, c + Math.sin(a) * rad);
+        }
+        ctx.closePath();
+      };
+      BootScene.ellipse(ctx, c + 4, c + 6, r + 4, r + 2, 'rgba(0,0,0,0.4)');
+      hex(r); ctx.fillStyle = '#4b5560'; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = '#1c2228'; ctx.stroke();
+      hex(r - 6); ctx.lineWidth = 2; ctx.strokeStyle = '#8796a3'; ctx.stroke();
+      // Rivets
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i;
+        BootScene.ellipse(ctx, c + Math.cos(a) * (r - 11), c + Math.sin(a) * (r - 11), 2, 2, '#b5c2cc');
+      }
+      // Noyau d'énergie
+      const g = ctx.createRadialGradient(c, c, 2, c, c, r * 0.55);
+      g.addColorStop(0, '#f2fdff');
+      g.addColorStop(0.35, '#6fe3ff');
+      g.addColorStop(1, 'rgba(40,120,170,0.2)');
+      hex(r * 0.55); ctx.fillStyle = '#1b2228'; ctx.fill();
+      BootScene.ellipse(ctx, c, c, r * 0.42, r * 0.42, g);
+    });
+
+    // Halo lumineux (ajouté en mode additif)
+    this.canvas('glow', 256, 256, (ctx) => {
+      const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+      g.addColorStop(0, 'rgba(110,220,255,0.55)');
+      g.addColorStop(0.4, 'rgba(70,160,220,0.18)');
+      g.addColorStop(1, 'rgba(40,100,160,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+    });
+  }
+
+  // ---------- Balles et flash ----------
+  makeProjectiles() {
+    this.canvas('bullet', 18, 6, (ctx) => {
+      const g = ctx.createLinearGradient(0, 0, 18, 0);
+      g.addColorStop(0, 'rgba(255,200,80,0)');
+      g.addColorStop(0.6, 'rgba(255,220,120,0.9)');
+      g.addColorStop(1, '#fffbe6');
+      BootScene.roundRect(ctx, 0, 1, 18, 4, 2, g);
+    });
+    this.canvas('muzzle', 24, 24, (ctx) => {
+      const g = ctx.createRadialGradient(12, 12, 0, 12, 12, 12);
+      g.addColorStop(0, 'rgba(255,255,220,1)');
+      g.addColorStop(0.4, 'rgba(255,200,80,0.8)');
+      g.addColorStop(1, 'rgba(255,140,40,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 24, 24);
+    });
+  }
+
+  // ---------- Sol : tuile de 256 px raccordable ----------
+  makeGround() {
+    const rnd = new Phaser.Math.RandomDataGenerator(['sol']);
+    const S = 256;
+    this.canvas('ground', S, S, (ctx) => {
+      ctx.fillStyle = '#4d3d30';
+      ctx.fillRect(0, 0, S, S);
+      // Taches douces, répétées sur les bords pour un raccord invisible
+      const wrap = (fn) => { for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) fn(dx, dy); };
+      for (let i = 0; i < 14; i++) {
+        const x = rnd.between(0, S); const y = rnd.between(0, S); const r = rnd.between(20, 60);
+        const light = rnd.frac() < 0.5;
+        wrap((dx, dy) => {
+          const g = ctx.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+          g.addColorStop(0, light ? 'rgba(120,95,70,0.25)' : 'rgba(40,30,22,0.25)');
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(x + dx - r, y + dy - r, r * 2, r * 2);
+        });
+      }
+      // Grain de sable
+      for (let i = 0; i < 900; i++) {
+        const v = rnd.frac();
+        ctx.fillStyle = v < 0.5 ? 'rgba(25,18,12,0.35)' : 'rgba(150,120,90,0.3)';
+        ctx.fillRect(rnd.between(0, S - 1), rnd.between(0, S - 1), rnd.between(1, 2), rnd.between(1, 2));
+      }
+    });
+  }
+
+  // ---------- Éléments de décor (plats, franchissables) ----------
+  makeDecor() {
+    const E = BootScene.ellipse;
+    // Cratère
+    this.canvas('crater', 128, 128, (ctx) => {
+      E(ctx, 64, 66, 58, 56, 'rgba(110,85,62,0.55)');
+      const g = ctx.createRadialGradient(58, 58, 4, 64, 64, 50);
+      g.addColorStop(0, 'rgba(30,22,16,0.85)');
+      g.addColorStop(0.7, 'rgba(45,34,25,0.7)');
+      g.addColorStop(1, 'rgba(70,55,42,0.2)');
+      E(ctx, 64, 64, 50, 48, g);
+      ctx.strokeStyle = 'rgba(150,120,90,0.45)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(64, 64, 50, Math.PI * 1.05, Math.PI * 1.75); ctx.stroke();
+    });
+    // Tache sombre de grande taille (variation du terrain)
+    this.canvas('patch', 128, 128, (ctx) => {
+      const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0, 'rgba(30,22,16,0.35)');
+      g.addColorStop(1, 'rgba(30,22,16,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+    });
+    this.canvas('sandpatch', 128, 128, (ctx) => {
+      const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0, 'rgba(160,125,85,0.3)');
+      g.addColorStop(1, 'rgba(160,125,85,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+    });
+    // Lit de rivière asséchée (tampon répété le long d'une courbe)
+    this.canvas('riverbed', 96, 96, (ctx) => {
+      const g = ctx.createRadialGradient(48, 48, 0, 48, 48, 48);
+      g.addColorStop(0, 'rgba(58,46,38,0.9)');
+      g.addColorStop(0.6, 'rgba(62,50,40,0.6)');
+      g.addColorStop(1, 'rgba(62,50,40,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 96, 96);
+    });
+    // Cailloux
+    this.sheet('pebble', 24, 24, 3, (ctx, i) => {
+      const rx = [6, 8, 5][i]; const ry = [4, 6, 4][i];
+      E(ctx, 13, 14, rx, ry, 'rgba(0,0,0,0.3)');
+      E(ctx, 12, 12, rx, ry, ['#6b5a4a', '#5e5045', '#7a6655'][i], '#2c231b', 1.2);
+      E(ctx, 11, 10.5, rx * 0.45, ry * 0.4, 'rgba(255,255,255,0.12)');
+    });
+    // Plantes extraterrestres
+    this.sheet('plant', 40, 40, 3, (ctx, i) => {
+      const colors = [['#3f6b4a', '#7fd39a'], ['#4b3f6b', '#b89cff'], ['#2f6366', '#6ff0e0']][i];
+      ctx.lineCap = 'round';
+      const n = 6 + i;
+      for (let k = 0; k < n; k++) {
+        const a = (Math.PI * 2 * k) / n + i;
+        const len = 10 + ((k * 7) % 6);
+        ctx.strokeStyle = colors[0];
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(20, 20);
+        ctx.quadraticCurveTo(20 + Math.cos(a + 0.4) * len * 0.6, 20 + Math.sin(a + 0.4) * len * 0.6, 20 + Math.cos(a) * len, 20 + Math.sin(a) * len);
+        ctx.stroke();
+        E(ctx, 20 + Math.cos(a) * len, 20 + Math.sin(a) * len, 2, 2, colors[1]);
+      }
+      E(ctx, 20, 20, 3, 3, colors[0]);
+    });
+    // Fissure
+    this.canvas('crack', 96, 32, (ctx) => {
+      ctx.strokeStyle = 'rgba(20,14,10,0.6)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(2, 16); ctx.lineTo(20, 12); ctx.lineTo(34, 19); ctx.lineTo(52, 14); ctx.lineTo(70, 20); ctx.lineTo(94, 15);
+      ctx.moveTo(34, 19); ctx.lineTo(42, 28);
+      ctx.moveTo(52, 14); ctx.lineTo(58, 4);
+      ctx.stroke();
+    });
+    // Rochers de bordure (falaise autour de la carte)
+    this.sheet('cliff', 96, 96, 3, (ctx, i) => {
+      const pts = 9;
+      const rr = (k) => 30 + ((k * 13 + i * 7) % 14);
+      const shape = (r0, dx, dy) => {
+        ctx.beginPath();
+        for (let k = 0; k < pts; k++) {
+          const a = (Math.PI * 2 * k) / pts;
+          ctx.lineTo(48 + dx + Math.cos(a) * rr(k) * r0, 48 + dy + Math.sin(a) * rr(k) * r0);
+        }
+        ctx.closePath();
+      };
+      shape(1, 4, 5); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
+      shape(1, 0, 0); ctx.fillStyle = ['#3e332b', '#46392f', '#383029'][i]; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#1e1812'; ctx.stroke();
+      shape(0.6, -6, -6); ctx.fillStyle = 'rgba(255,240,220,0.07)'; ctx.fill();
+    });
+    // Zone du crash : plaques de métal, traces de brûlure, débris
+    this.canvas('deck', 64, 64, (ctx) => {
+      BootScene.roundRect(ctx, 1, 1, 62, 62, 3, '#3a4148', '#20262b', 2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(4, 32); ctx.lineTo(60, 32); ctx.stroke();
+      [[6, 6], [58, 6], [6, 58], [58, 58]].forEach(([x, y]) => E(ctx, x, y, 1.6, 1.6, '#8a949c'));
+    });
+    this.canvas('scorch', 128, 128, (ctx) => {
+      const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0, 'rgba(10,8,6,0.75)');
+      g.addColorStop(0.6, 'rgba(20,15,10,0.4)');
+      g.addColorStop(1, 'rgba(20,15,10,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+    });
+    this.sheet('debris', 40, 40, 3, (ctx, i) => {
+      ctx.save();
+      ctx.translate(20, 20);
+      ctx.rotate(i * 0.9);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(-11, -5, 24, 12);
+      ctx.fillStyle = ['#6a737b', '#59616a', '#7b858e'][i];
+      ctx.strokeStyle = '#22272c';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-13, -6); ctx.lineTo(9, -8); ctx.lineTo(13, 2); ctx.lineTo(-4, 7); ctx.lineTo(-12, 3);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  // Vignette sombre autour de l'écran (ambiance de nuit)
+  makeVignette() {
+    this.canvas('vignette', 256, 256, (ctx) => {
+      const g = ctx.createRadialGradient(128, 128, 70, 128, 128, 182);
+      g.addColorStop(0, 'rgba(5,8,15,0)');
+      g.addColorStop(1, 'rgba(5,8,15,0.75)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+    });
   }
 }

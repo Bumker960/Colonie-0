@@ -2,7 +2,7 @@
 
 Roguelite de tir et de survie en vue de dessus, pour mobile en paysage. La conception complète est dans [DESIGN.md](DESIGN.md).
 
-**Version actuelle : V0.2 — La base**
+**Version actuelle : V0.2.1 — La base (nouveau style visuel)**
 
 - V0.1 : héros, deux joysticks, tir, Rampeurs qui arrivent.
 - V0.2 : générateur à défendre au centre de la carte, nuits successives de plus en plus dures (compteur de nuits), défaite si le héros meurt ou si le générateur est détruit, écran de fin et nouvelle partie.
@@ -30,12 +30,19 @@ Structure :
 
 ```
 src/
-  main.js                 configuration Phaser
+  main.js                 configuration Phaser (rendu haute densité)
+  display.js              densité d'écran et échelle des textures
   config/balance.json     valeurs d'équilibrage
   input/VirtualJoystick.js
-  scenes/BootScene.js     génération des textures (formes simples)
-  scenes/GameScene.js     boucle de jeu (nuits, combat, défaite)
+  scenes/BootScene.js     dessin de toutes les textures et animations
+  scenes/GameScene.js     monde : héros, Rampeurs, générateur, nuits, défaite
+  scenes/UIScene.js       interface : joysticks, barres, messages, écran de fin
+  world/MapBuilder.js     décor de la carte (toujours identique)
 ```
+
+Visuels : tout est dessiné par le code (API Canvas) dans `BootScene.js`, sans fichier image. Le soldat, les Rampeurs et le générateur sont des sprites animés vus de dessus ; la carte (`world/MapBuilder.js`) est toujours la même : zone du crash et plateforme au centre, sillon de brûlure, champ de cratères au nord-est, lit de rivière asséchée au sud, végétation extraterrestre et falaises en bordure. Le décor est purement visuel (aucune collision).
+
+Le jeu est rendu à la densité réelle de l'écran (`display.js`) pour rester net sur le Fold : les textures sont dessinées 2 à 3 fois plus grandes puis réduites.
 
 Les balles et les Rampeurs sont réutilisés via des pools (aucune création d'objet pendant le jeu une fois les pools remplis).
 
