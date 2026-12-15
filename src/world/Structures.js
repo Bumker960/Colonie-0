@@ -190,6 +190,9 @@ export class Structures {
     if (this.mode && !this.canBuildNow()) this.setMode(false);
     if (this.mode) this.updatePlacement(s.hero, s.aim);
     this.updateTurrets(time, delta);
+    // Bonus Auto-réparation
+    const regen = s.mods.autoRepair * (delta / 1000);
+    if (regen > 0) this.list.forEach((z) => { z.st.hp = Math.min(z.st.maxHp, z.st.hp + regen); });
     this.drawBars();
   }
 
@@ -217,7 +220,8 @@ export class Structures {
         const side = (st.alt = !st.alt) ? 4 : -4; // canons alternés
         const bx = z.x + Math.cos(st.angle) * 26 + Math.cos(st.angle + Math.PI / 2) * side;
         const by = z.y + Math.sin(st.angle) * 26 + Math.sin(st.angle + Math.PI / 2) * side;
-        this.scene.spawnBullet(bx, by, st.angle, t.damage, t.bulletSpeed, (t.range / t.bulletSpeed) * 1000 + 80);
+        const dmg = t.damage * this.scene.mods.turretDamageMult;
+        this.scene.spawnBullet(bx, by, st.angle, dmg, t.bulletSpeed, (t.range / t.bulletSpeed) * 1000 + 80);
       }
     });
   }

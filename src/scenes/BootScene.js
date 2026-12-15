@@ -13,6 +13,7 @@ export class BootScene extends Phaser.Scene {
   create() {
     this.makeSoldier();
     this.makeRampeur();
+    this.makeCoureur();
     this.makeGenerator();
     this.makeProjectiles();
     this.makeGround();
@@ -25,6 +26,12 @@ export class BootScene extends Phaser.Scene {
       key: 'hero-walk',
       frames: this.anims.generateFrameNumbers('hero', { frames: [1, 0, 2, 0] }),
       frameRate: 10,
+      repeat: -1,
+    });
+    this.anims.create({
+      key: 'coureur-run',
+      frames: this.anims.generateFrameNumbers('coureur', { frames: [0, 1] }),
+      frameRate: 14,
       repeat: -1,
     });
     this.anims.create({
@@ -189,6 +196,52 @@ export class BootScene extends Phaser.Scene {
       }
       ctx.closePath();
       ctx.fill();
+    });
+  }
+
+  // ---------- Coureur : bête fine et rapide, longues pattes ----------
+  makeCoureur() {
+    const E = BootScene.ellipse;
+    const OUT = '#2a1406';
+    this.sheet('coureur', 52, 52, 2, (ctx, frame) => {
+      const cx = 24;
+      const cy = 26;
+      E(ctx, cx + 2, cy + 3, 17, 9, 'rgba(0,0,0,0.35)');
+      // Longues pattes (foulée alternée)
+      ctx.strokeStyle = '#4a2410'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      const s = frame ? 1 : -1;
+      [[-6, 1], [4, -1]].forEach(([x, k]) => {
+        ctx.beginPath();
+        ctx.moveTo(cx + x, cy - 4); ctx.lineTo(cx + x + 6 * s * k, cy - 11); ctx.lineTo(cx + x + 10 * s * k, cy - 17);
+        ctx.moveTo(cx + x, cy + 4); ctx.lineTo(cx + x - 6 * s * k, cy + 11); ctx.lineTo(cx + x - 10 * s * k, cy + 17);
+        ctx.stroke();
+      });
+      // Queue
+      ctx.strokeStyle = OUT; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(cx - 10, cy); ctx.quadraticCurveTo(cx - 18, cy + 5 * s, cx - 23, cy + 2 * s); ctx.stroke();
+      ctx.strokeStyle = '#d0622a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx - 10, cy); ctx.quadraticCurveTo(cx - 18, cy + 5 * s, cx - 23, cy + 2 * s); ctx.stroke();
+      // Corps effilé
+      E(ctx, cx - 2, cy, 11, 6.5, '#d0622a', OUT, 2);
+      E(ctx, cx - 1, cy - 1.5, 7, 2.5, '#f08a45');
+      // Tête allongée
+      E(ctx, cx + 11, cy, 7, 5, '#b84f1d', OUT, 2);
+      ctx.strokeStyle = OUT; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(cx + 16, cy - 3); ctx.lineTo(cx + 21, cy - 2); ctx.moveTo(cx + 16, cy + 3); ctx.lineTo(cx + 21, cy + 2); ctx.stroke();
+      // Yeux verts
+      E(ctx, cx + 13, cy - 2.5, 1.7, 1.7, '#9dff5c');
+      E(ctx, cx + 13, cy + 2.5, 1.7, 1.7, '#9dff5c');
+    });
+
+    // Anneau du bouclier (bonus)
+    this.canvas('shield', 80, 80, (ctx) => {
+      const g = ctx.createRadialGradient(40, 40, 24, 40, 40, 38);
+      g.addColorStop(0, 'rgba(110,220,255,0)');
+      g.addColorStop(0.75, 'rgba(110,220,255,0.35)');
+      g.addColorStop(1, 'rgba(110,220,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 80, 80);
+      ctx.strokeStyle = 'rgba(170,240,255,0.8)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(40, 40, 31, 0, Math.PI * 2); ctx.stroke();
     });
   }
 

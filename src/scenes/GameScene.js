@@ -8,26 +8,40 @@ import { Structures } from '../world/Structures.js';
 
 const {
   world: W, hero: H, generator: G, weapon: WP, rampeur: R, nights: N, day: D, scrap: SC, resources: RES,
-  build: BU, structures: ST,
+  build: BU, structures: ST, coureur: CR, bonuses: BN,
 } = BALANCE;
+// Types de créatures (même pool, mêmes collisions ; valeurs dans balance.json)
+const KINDS = {
+  rampeur: { cfg: R, texture: 'rampeur', anim: 'rampeur-crawl' },
+  coureur: { cfg: CR, texture: 'coureur', anim: 'coureur-run' },
+};
 const NO_STICK = { value: new Phaser.Math.Vector2(0, 0), force: 0, active: false };
 
 /**
  * Scène du monde : carte, héros, générateur, Rampeurs, cycle jour/nuit, ressources, ferraille,
- * constructions et défaite.
+ * constructions, bonus et défaite.
  * L'interface (joysticks, barres, messages) est dans UIScene, qui lit l'état exposé ici.
  */
 export class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
 
   create() {
-    this.state = 'day'; // 'day' | 'night' | 'over'
+    this.state = 'day'; // 'day' | 'night' | 'bonus' (choix après une nuit) | 'over'
     this.day = 0;
     this.night = 0;
     this.nightsSurvived = 0;
     this.kills = 0;
     this.toSpawn = 0;
+    this.toSpawnCoureurs = 0;
     this.overReason = '';
+    // Effets des bonus choisis (valables pour la partie)
+    this.mods = {
+      doubleShot: false, fireRateMult: 1, pierce: 0, speedMult: 1,
+      magnetMult: 1, turretDamageMult: 1, autoRepair: 0, shield: false,
+    };
+    this.bonusStacks = {};
+    this.bonusChoices = null;
+    this.shieldReadyAt = 0;
 
     this.physics.world.setBounds(0, 0, W.width, W.height);
     const base = { x: W.width / 2, y: W.height / 2 };
@@ -51,6 +65,8 @@ export class GameScene extends Phaser.Scene {
     this.hero.hp = H.maxHp;
     this.heroInvulnerableUntil = 0;
     this.aim = new Phaser.Math.Vector2(0, -1);
+    this.shieldSprite = this.add.image(0, 0, 'shield').setDepth(22).setScale(1 / TS)
+      .setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
 
     // Pools (réutilisation des objets)
     this.bullets = this.physics.add.group({ classType: Phaser.Physics.Arcade.Image, maxSize: WP.poolSize });
@@ -105,9 +121,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(time, delta) {
-    if (this.state === 'over') return;
+    if (this.state === 'over' || this.state === 'bonus') return;
     this.updateHero(time);
-    this.scrap.update(time, delta, this.hero);
+    this.scrap.update(time, delta, this.hero, this.mods.magnetMult);
     this.updateShooting(time);
     this.updateBullets(time);
     this.updateRampeurs(time);
@@ -124,8 +140,8 @@ export class GameScene extends Phaser.Scene {
   // ---------- Jour / nuit ----------
   // Vie et vitesse des créatures pour la nuit n (les gardiens du jour n ont celles de la nuit n)
   setCreatureStats(n) {
-    this.creatureHp = R.hp * (1 + N.hpBonusPerNight * (n - 1));
-    this.creatureSpeed = R.speed * (1 + N.speedBonusPerNight * (n - 1));
+    this.hpMult = 1 + N.hpBonusPerNight * (n - 1);
+    this.speedMultCreatures = 1 + N.speedBonusPerNight * (n - 1);
   }
 
   startDay(time) {
@@ -135,14 +151,19 @@ export class GameScene extends Phaser.Scene {
     this.duskWarned = false;
     this.setCreatureStats(this.day);
     if (this.day > 1) this.resources.placeNewDay();
-    this.tweens.add({ targets: this.darkness, alpha: 0, duration: 2500 });
+    this.fadeDarkness(0, 2500);
     this.setBanner(`Jour ${this.day}`, 'Récolte la ferraille avant la nuit');
+  }
+
+  fadeDarkness(alpha, duration) {
+    this.tweens.killTweensOf(this.darkness);
+    this.tweens.add({ targets: this.darkness, alpha, duration });
   }
 
   updateDay(time) {
     if (!this.duskWarned && this.dayEndsAt - time <= D.warningMs) {
       this.duskWarned = true;
-      this.tweens.add({ targets: this.darkness, alpha: D.duskDarkness, duration: 3000 });
+      this.fadeDarkness(D.duskDarkness, 3000);
       this.setBanner('La nuit tombe !', 'Retourne défendre le générateur');
     }
     if (time >= this.dayEndsAt) this.startNight(time);
@@ -153,13 +174,17 @@ export class GameScene extends Phaser.Scene {
     this.state = 'night';
     const n = this.night - 1;
     this.toSpawn = N.rampeursFirstNight + N.rampeursPerNight * n;
+    this.toSpawnCoureurs = this.night >= CR.firstNight
+      ? CR.countFirstNight + CR.countPerNight * (this.night - CR.firstNight) : 0;
     this.spawnInterval = Math.max(N.spawnIntervalMinMs, N.spawnIntervalFirstNightMs - N.spawnIntervalDecayPerNightMs * n);
     this.setCreatureStats(this.night);
     this.nextSpawn = time;
     // Les gardiens des épaves se joignent à l'attaque
     this.rampeurs.getChildren().forEach((r) => { if (r.active) r.guard = null; });
-    this.tweens.add({ targets: this.darkness, alpha: N.darkness, duration: 2000 });
-    this.setBanner(`Nuit ${this.night}`, `${this.toSpawn} Rampeurs approchent`);
+    this.fadeDarkness(N.darkness, 2000);
+    this.setBanner(`Nuit ${this.night}`, this.toSpawnCoureurs
+      ? `${this.toSpawn} Rampeurs et ${this.toSpawnCoureurs} Coureurs approchent`
+      : `${this.toSpawn} Rampeurs approchent`);
   }
 
   updateNight(time) {
@@ -167,14 +192,54 @@ export class GameScene extends Phaser.Scene {
       this.updateDay(time);
       return;
     }
-    if (this.toSpawn > 0 && time >= this.nextSpawn) {
+    if (this.toSpawn + this.toSpawnCoureurs > 0 && time >= this.nextSpawn) {
       this.nextSpawn = time + this.spawnInterval;
       this.spawnGroup();
     }
-    if (this.toSpawn === 0 && this.rampeurs.countActive(true) === 0) {
+    if (this.toSpawn + this.toSpawnCoureurs === 0 && this.rampeurs.countActive(true) === 0) {
       this.nightsSurvived = this.night;
-      this.startDay(time);
-      this.setBanner(`Nuit ${this.night} survécue`, `Jour ${this.day} : récolte la ferraille`);
+      this.offerBonus();
+    }
+  }
+
+  // ---------- Bonus (1 parmi 3 après chaque nuit) ----------
+  offerBonus() {
+    const available = Object.keys(BN.list).filter((k) => (this.bonusStacks[k] || 0) < BN.list[k].maxStacks);
+    if (!available.length) {
+      this.startDay(this.time.now);
+      return;
+    }
+    this.state = 'bonus';
+    this.structures.setMode(false);
+    this.physics.pause();
+    this.hero.anims.stop();
+    this.bonusChoices = Phaser.Utils.Array.Shuffle(available).slice(0, BN.choices);
+    this.setBanner(`Nuit ${this.night} survécue`, '');
+  }
+
+  chooseBonus(key) {
+    if (this.state !== 'bonus' || !this.bonusChoices?.includes(key)) return;
+    this.applyBonus(key);
+    this.bonusStacks[key] = (this.bonusStacks[key] || 0) + 1;
+    this.bonusChoices = null;
+    this.physics.resume();
+    this.startDay(this.time.now);
+    this.setBanner(`${BN.list[key].icon} ${BN.list[key].name}`, `Jour ${this.day} : récolte la ferraille`);
+  }
+
+  applyBonus(key) {
+    const b = BN.list[key];
+    const m = this.mods;
+    switch (key) {
+      case 'tirDouble': m.doubleShot = true; break;
+      case 'cadence': m.fireRateMult /= 1 + b.value; break;
+      case 'percantes': m.pierce += b.value; break;
+      case 'vitesse': m.speedMult += b.value; break;
+      case 'aimant': m.magnetMult += b.value; break;
+      case 'tourelles': m.turretDamageMult += b.value; break;
+      case 'autoReparation': m.autoRepair += b.value; break;
+      case 'bouclier': m.shield = true; this.shieldReadyAt = this.time.now; break;
+      default: break;
     }
   }
 
@@ -189,27 +254,42 @@ export class GameScene extends Phaser.Scene {
     // Évite de faire apparaître un groupe sous les yeux du héros
     if (this.cameras.main.worldView.contains(c.x, c.y)) c = point(angle + Math.PI);
 
-    const n = Math.min(this.toSpawn, Phaser.Math.Between(N.groupSizeMin, N.groupSizeMax));
+    // Type du groupe tiré au hasard, proportionnellement à ce qu'il reste à envoyer
+    const coureur = Math.random() * (this.toSpawn + this.toSpawnCoureurs) < this.toSpawnCoureurs;
+    const kind = coureur ? 'coureur' : 'rampeur';
+    const left = coureur ? this.toSpawnCoureurs : this.toSpawn;
+    const n = Math.min(left, coureur
+      ? Phaser.Math.Between(CR.groupSizeMin, CR.groupSizeMax)
+      : Phaser.Math.Between(N.groupSizeMin, N.groupSizeMax));
     for (let i = 0; i < n; i++) {
       const ok = this.spawnRampeur(
         Phaser.Math.Clamp(c.x + Phaser.Math.FloatBetween(-N.groupSpread, N.groupSpread), R.radius, W.width - R.radius),
         Phaser.Math.Clamp(c.y + Phaser.Math.FloatBetween(-N.groupSpread, N.groupSpread), R.radius, W.height - R.radius),
+        kind,
       );
-      if (ok) this.toSpawn--;
+      if (!ok) continue;
+      if (coureur) this.toSpawnCoureurs--; else this.toSpawn--;
     }
   }
 
-  spawnRampeur(x, y) {
-    const r = this.rampeurs.get(x, y, 'rampeur', 0);
+  // Crée une créature (Rampeur par défaut) en réutilisant le pool
+  spawnRampeur(x, y, kind = 'rampeur') {
+    const K = KINDS[kind];
+    const c = K.cfg;
+    const r = this.rampeurs.get(x, y, K.texture, 0);
     if (!r) return false;
+    r.kind = kind;
+    r.cfg = c;
+    r.setTexture(K.texture, 0);
     r.setActive(true).setVisible(true).setDepth(8).clearTint().setAlpha(1).setScale(1 / TS);
     r.body.enable = true;
     r.body.reset(x, y);
-    circleBody(r, R.radius);
+    circleBody(r, c.radius);
     r.setCollideWorldBounds(true);
-    r.anims.play({ key: 'rampeur-crawl', startFrame: Phaser.Math.Between(0, 1) });
-    r.hp = this.creatureHp;
-    r.speed = this.creatureSpeed * (1 + Phaser.Math.FloatBetween(-R.speedVariance, R.speedVariance));
+    r.anims.play({ key: K.anim, startFrame: Phaser.Math.Between(0, 1) });
+    r.anims.timeScale = 1;
+    r.hp = c.hp * this.hpMult;
+    r.speed = c.speed * this.speedMultCreatures * (1 + Phaser.Math.FloatBetween(-c.speedVariance, c.speedVariance));
     r.stunUntil = 0;
     r.nextBite = 0;
     r.guard = null;
@@ -241,7 +321,10 @@ export class GameScene extends Phaser.Scene {
       move.y = (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.Z.isDown || k.UP.isDown ? 1 : 0);
       if (move.lengthSq() > 1) move.normalize();
     }
-    this.hero.setVelocity(move.x * H.speed, move.y * H.speed);
+    const speed = H.speed * this.mods.speedMult;
+    this.hero.setVelocity(move.x * speed, move.y * speed);
+    // Bouclier prêt : anneau autour du héros
+    this.shieldSprite.setVisible(this.mods.shield && time >= this.shieldReadyAt).setPosition(this.hero.x, this.hero.y);
     if (move.lengthSq() > 0.01) {
       this.hero.anims.play('hero-walk', true);
       this.hero.anims.timeScale = Math.max(0.5, move.length());
@@ -263,19 +346,27 @@ export class GameScene extends Phaser.Scene {
   bite(rampeur, target, zone) {
     const time = this.time.now;
     if (this.state === 'over' || time < rampeur.nextBite) return;
-    rampeur.nextBite = time + R.biteCooldownMs;
+    const c = rampeur.cfg;
+    rampeur.nextBite = time + c.biteCooldownMs;
 
     if (target === 'hero') {
       if (time < this.heroInvulnerableUntil) return;
-      this.hero.hp = Math.max(0, this.hero.hp - R.damageToHero);
+      if (this.mods.shield && time >= this.shieldReadyAt) {
+        // Le bouclier encaisse le coup
+        this.shieldReadyAt = time + BN.list.bouclier.cooldownMs;
+        this.heroInvulnerableUntil = time + H.invulnerableMs;
+        this.cameras.main.flash(120, 110, 220, 255, false);
+        return;
+      }
+      this.hero.hp = Math.max(0, this.hero.hp - c.damageToHero);
       this.heroInvulnerableUntil = time + H.invulnerableMs;
       this.cameras.main.shake(90, 0.006);
       this.cameras.main.flash(120, 120, 0, 0, false);
       if (this.hero.hp <= 0) this.gameOver('Le héros est mort');
     } else if (target === 'structure') {
-      this.structures.damage(zone, R.damageToStructure);
+      this.structures.damage(zone, c.damageToStructure);
     } else {
-      this.generator.hp = Math.max(0, this.generator.hp - R.damageToGenerator);
+      this.generator.hp = Math.max(0, this.generator.hp - c.damageToGenerator);
       this.generatorHitAt = time;
       this.generatorSprite.setTint(0xff6b6b);
       this.time.delayedCall(80, () => this.generatorSprite.clearTint());
@@ -297,7 +388,7 @@ export class GameScene extends Phaser.Scene {
       firing = true;
     }
     this.hero.setRotation(this.aim.angle());
-    if (firing && time - this.lastShot >= WP.fireRateMs) {
+    if (firing && time - this.lastShot >= WP.fireRateMs * this.mods.fireRateMult) {
       this.lastShot = time;
       this.fire(time);
     }
@@ -312,7 +403,18 @@ export class GameScene extends Phaser.Scene {
     const muzzle = 57; // bout du canon, en px du monde depuis le centre du soldat
     const x = ox + Math.cos(angle) * muzzle;
     const y = oy + Math.sin(angle) * muzzle;
-    this.spawnBullet(x, y, angle, WP.bulletDamage, WP.bulletSpeed, WP.bulletLifetimeMs);
+    if (this.mods.doubleShot) {
+      // Deux balles parallèles
+      const px = Math.cos(angle + Math.PI / 2) * 5;
+      const py = Math.sin(angle + Math.PI / 2) * 5;
+      [-1, 1].forEach((k) => {
+        const b = this.spawnBullet(x + px * k, y + py * k, angle, WP.bulletDamage, WP.bulletSpeed, WP.bulletLifetimeMs);
+        if (b) b.pierce = this.mods.pierce;
+      });
+    } else {
+      const b = this.spawnBullet(x, y, angle, WP.bulletDamage, WP.bulletSpeed, WP.bulletLifetimeMs);
+      if (b) b.pierce = this.mods.pierce;
+    }
     this.muzzle.setPosition(x, y).setRotation(angle).setScale(Phaser.Math.FloatBetween(0.8, 1.2) / TS).setVisible(true);
     this.muzzleUntil = time + 50;
   }
@@ -327,6 +429,9 @@ export class GameScene extends Phaser.Scene {
     circleBody(b, WP.bulletRadius);
     b.body.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
     b.damage = damage;
+    b.pierce = 0; // ennemis supplémentaires traversés (bonus Balles perçantes)
+    b.hits = b.hits || new Set();
+    b.hits.clear();
     b.expireAt = this.time.now + lifetimeMs;
     return b;
   }
@@ -338,16 +443,18 @@ export class GameScene extends Phaser.Scene {
   }
 
   onBulletHit(bullet, rampeur) {
-    if (!bullet.active || !rampeur.active) return;
+    if (!bullet.active || !rampeur.active || bullet.hits.has(rampeur)) return;
     const dir = Math.atan2(bullet.body.velocity.y, bullet.body.velocity.x);
-    this.release(bullet);
+    bullet.hits.add(rampeur);
+    if (bullet.pierce > 0) bullet.pierce--;
+    else this.release(bullet);
     rampeur.hp -= bullet.damage;
     if (rampeur.hp <= 0) {
       this.kill(rampeur);
       return;
     }
-    rampeur.body.setVelocity(Math.cos(dir) * R.knockback, Math.sin(dir) * R.knockback);
-    rampeur.stunUntil = this.time.now + R.knockbackMs;
+    rampeur.body.setVelocity(Math.cos(dir) * rampeur.cfg.knockback, Math.sin(dir) * rampeur.cfg.knockback);
+    rampeur.stunUntil = this.time.now + rampeur.cfg.knockbackMs;
     if (rampeur.guard && !rampeur.guard.awake) {
       rampeur.guard.awake = true; // un gardien touché se réveille
       rampeur.anims.timeScale = 1;
@@ -365,8 +472,9 @@ export class GameScene extends Phaser.Scene {
         this.updateGuard(r);
         return;
       }
-      // Cible : le générateur, sauf si le héros passe tout près
-      const target = Phaser.Math.Distance.Squared(r.x, r.y, this.hero.x, this.hero.y) < aggro2 ? this.hero : this.generator;
+      // Rampeur : le générateur, sauf si le héros passe tout près. Coureur : toujours le héros.
+      const nearHero = Phaser.Math.Distance.Squared(r.x, r.y, this.hero.x, this.hero.y) < aggro2;
+      const target = r.kind === 'coureur' || nearHero ? this.hero : this.generator;
       const a = Phaser.Math.Angle.Between(r.x, r.y, target.x, target.y);
       r.body.setVelocity(Math.cos(a) * r.speed, Math.sin(a) * r.speed);
       r.setRotation(a);
@@ -405,7 +513,8 @@ export class GameScene extends Phaser.Scene {
 
   kill(rampeur) {
     this.kills++;
-    if (Math.random() < SC.rampeurDropChance) this.scrap.drop(rampeur.x, rampeur.y, SC.rampeurDropAmount);
+    const dropChance = rampeur.cfg.scrapDropChance ?? SC.rampeurDropChance;
+    if (Math.random() < dropChance) this.scrap.drop(rampeur.x, rampeur.y, SC.rampeurDropAmount);
     const splat = this.splats.get(rampeur.x, rampeur.y, 'splat');
     if (splat) {
       splat.setActive(true).setVisible(true).setDepth(6).setAlpha(1).setScale(0.6 / TS)

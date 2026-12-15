@@ -36,8 +36,9 @@ export class Scrap {
     }
   }
 
-  update(time, delta, hero) {
-    const { magnetRadius, pickupRadius, magnetSpeed, magnetAcceleration } = this.cfg;
+  update(time, delta, hero, magnetMult = 1) {
+    const { pickupRadius, magnetSpeed, magnetAcceleration } = this.cfg;
+    const magnetRadius = this.cfg.magnetRadius * magnetMult;
     const dt = delta / 1000;
     this.pool.getChildren().forEach((p) => {
       if (!p.active || time < p.collectableAt) return;

@@ -1,5 +1,5 @@
 {
-  "_doc": "Colonie 0 — valeurs d'équilibrage V0.4. Distances en px (monde), temps en ms, vitesses en px/s.",
+  "_doc": "Colonie 0 — valeurs d'équilibrage V0.5. Distances en px (monde), temps en ms, vitesses en px/s.",
   "world": {
     "width": 3000,
     "height": 3000
@@ -37,6 +37,25 @@
     "biteCooldownMs": 800,
     "poolSize": 200,
     "damageToStructure": 6
+  },
+  "coureur": {
+    "_doc": "Rapide et fragile, vise toujours le héros. Apparaît à partir de la nuit firstNight.",
+    "hp": 12,
+    "speed": 185,
+    "speedVariance": 0.1,
+    "radius": 13,
+    "knockback": 160,
+    "knockbackMs": 80,
+    "damageToHero": 6,
+    "damageToGenerator": 2,
+    "damageToStructure": 3,
+    "biteCooldownMs": 600,
+    "scrapDropChance": 0.3,
+    "firstNight": 2,
+    "countFirstNight": 3,
+    "countPerNight": 2,
+    "groupSizeMin": 2,
+    "groupSizeMax": 3
   },
   "nights": {
     "rampeursFirstNight": 10,
@@ -147,6 +166,67 @@
       "damage": 5,
       "bulletSpeed": 700,
       "turnSpeedDeg": 360
+    }
+  },
+  "bonuses": {
+    "_doc": "Après chaque nuit survécue, le joueur choisit 1 bonus parmi 'choices' tirés au hasard (valable pour la partie). maxStacks = nombre de fois qu'on peut le prendre.",
+    "choices": 3,
+    "list": {
+      "tirDouble": {
+        "name": "Tir double",
+        "icon": "🔫",
+        "description": "Deux balles à chaque tir",
+        "maxStacks": 1
+      },
+      "cadence": {
+        "name": "Cadence +20 %",
+        "icon": "⚡",
+        "description": "Tu tires plus vite",
+        "value": 0.2,
+        "maxStacks": 3
+      },
+      "percantes": {
+        "name": "Balles perçantes",
+        "icon": "🎯",
+        "description": "Chaque balle traverse 2 ennemis de plus",
+        "value": 2,
+        "maxStacks": 1
+      },
+      "vitesse": {
+        "name": "Vitesse +15 %",
+        "icon": "👟",
+        "description": "Tu te déplaces plus vite",
+        "value": 0.15,
+        "maxStacks": 2
+      },
+      "aimant": {
+        "name": "Grand aimant",
+        "icon": "🧲",
+        "description": "La ferraille est aspirée de plus loin (+60 %)",
+        "value": 0.6,
+        "maxStacks": 2
+      },
+      "tourelles": {
+        "name": "Tourelles +25 %",
+        "icon": "💥",
+        "description": "Dégâts des tourelles +25 %",
+        "value": 0.25,
+        "maxStacks": 3
+      },
+      "autoReparation": {
+        "name": "Auto-réparation",
+        "icon": "🔧",
+        "description": "Murs et tourelles se réparent seuls (3 PV/s)",
+        "value": 3,
+        "maxStacks": 1
+      },
+      "bouclier": {
+        "name": "Bouclier",
+        "icon": "🛡️",
+        "description": "Encaisse un coup toutes les 10 s",
+        "cooldownMs": 10000,
+        "maxStacks": 1
+      }
     }
   },
   "controls": {
