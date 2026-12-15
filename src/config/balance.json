@@ -120,7 +120,7 @@
     "guardLeashRadius": 650
   },
   "build": {
-    "_doc": "Construction autour du générateur, sur une grille. Le fantôme se place devant le héros.",
+    "_doc": "Construction autour du générateur, sur une grille. L'aperçu se place sous le doigt (moitié droite de l'écran) ou, à défaut, devant le héros. Le coût d'une construction augmente de costIncreasePerBuilt à chaque exemplaire déjà posé ; maxCount limite leur nombre.",
     "gridSize": 40,
     "maxDistanceFromGenerator": 440,
     "placeDistance": 64,
@@ -138,11 +138,13 @@
     "mitrailleuse": {
       "name": "Mitrailleuse",
       "cost": 20,
+      "costIncreasePerBuilt": 15,
+      "maxCount": 4,
       "hp": 120,
       "size": 40,
       "range": 280,
-      "fireRateMs": 220,
-      "damage": 6,
+      "fireRateMs": 250,
+      "damage": 5,
       "bulletSpeed": 700,
       "turnSpeedDeg": 360
     }

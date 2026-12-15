@@ -44,11 +44,33 @@ export class UIScene extends Phaser.Scene {
     this.createButtons();
     const blocked = (pointer) => !!this.buttonAt(pointer);
     this.moveStick = new VirtualJoystick(this, 'left', C, blocked);
-    this.aimStick = new VirtualJoystick(this, 'right', C, blocked);
+    // En mode construction, la moitié droite sert à placer l'aperçu au doigt (pas de tir)
+    this.aimStick = new VirtualJoystick(this, 'right', C, (p) => blocked(p) || this.game$.structures.mode);
+    this.cursorPointer = null;
     this.input.on('pointerdown', (pointer) => {
       const b = this.buttonAt(pointer);
-      if (b && b.enabled) b.onTap();
+      if (b) {
+        if (b.enabled) b.onTap();
+        return;
+      }
+      if (this.game$.structures.mode && pointer.x >= this.scale.width / 2) {
+        this.cursorPointer = pointer.id;
+        this.moveCursor(pointer);
+      }
     });
+    this.input.on('pointermove', (pointer) => {
+      if (pointer.id === this.cursorPointer && pointer.isDown) this.moveCursor(pointer);
+    });
+    this.input.on('pointerup', (pointer) => {
+      if (pointer.id === this.cursorPointer) this.cursorPointer = null;
+    });
+  }
+
+  // Place l'aperçu de construction sous le doigt
+  moveCursor(pointer) {
+    if (!this.game$.structures.mode) return;
+    const p = this.game$.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    this.game$.structures.setCursor(p.x, p.y);
   }
 
   // ---------- Boutons (construction, réparation) ----------
@@ -68,7 +90,7 @@ export class UIScene extends Phaser.Scene {
       repair: add('repair', 128, () => g$.repairNearby()),
       cancel: add('cancel', 46, () => g$.toggleBuild()),
       mur: add('mur', 96, () => g$.selectBuild('mur')),
-      mitrailleuse: add('mitrailleuse', 150, () => g$.selectBuild('mitrailleuse')),
+      mitrailleuse: add('mitrailleuse', 176, () => g$.selectBuild('mitrailleuse')),
       place: add('place', 96, () => g$.confirmBuild()),
     };
   }
@@ -99,7 +121,10 @@ export class UIScene extends Phaser.Scene {
     }
     B.cancel.label.setText('✕');
     B.mur.label.setText(`${ST.mur.name} · ${ST.mur.cost}`);
-    B.mitrailleuse.label.setText(`${ST.mitrailleuse.name} · ${ST.mitrailleuse.cost}`);
+    const mt = ST.mitrailleuse;
+    B.mitrailleuse.label.setText(st.isMaxed('mitrailleuse')
+      ? `${mt.name} · max`
+      : `${mt.name} · ${st.cost('mitrailleuse')} (${st.count('mitrailleuse')}/${mt.maxCount})`);
     B.mur.selected = st.selected === 'mur';
     B.mitrailleuse.selected = st.selected === 'mitrailleuse';
     B.mur.enabled = true;
@@ -116,7 +141,8 @@ export class UIScene extends Phaser.Scene {
 
     this.buttons.forEach((b) => this.drawButton(b));
     this.buildStatus.setVisible(st.mode).setPosition(W / 2, HH - 62)
-      .setText(st.mode && !st.placement.ok ? st.placement.reason : '');
+      .setColor(st.placement.ok ? '#cfe3d4' : '#ffb3a0')
+      .setText(st.mode && !st.placement.ok ? st.placement.reason : 'Touche l\'écran à droite pour placer');
   }
 
   drawButton(b) {
@@ -185,6 +211,7 @@ export class UIScene extends Phaser.Scene {
     this.bannerSub.setPosition(W / 2, HH * 0.3 + 34);
 
     this.layoutButtons(g$, W, HH);
+    if (!this.overShown) this.aimStick.setVisible(!g$.structures.mode);
     if (g$.state === 'over' && !this.overShown) this.showGameOver(g$);
   }
 

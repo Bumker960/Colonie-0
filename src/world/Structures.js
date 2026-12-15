@@ -6,7 +6,8 @@ const TEXTURES = { mur: 'st-mur', mitrailleuse: 'st-tourelle' };
 /**
  * Constructions posées avec la ferraille : murs et tourelles Mitrailleuse.
  * - Mode construction : un fantôme (vert = possible, rouge = impossible) se place sur une grille,
- *   devant le héros, dans la zone autour du générateur.
+ *   sous le doigt du joueur (ou devant le héros), dans la zone autour du générateur.
+ * - Le coût d'une construction augmente avec le nombre déjà posé, et leur nombre peut être plafonné.
  * - Les Rampeurs qui butent sur une construction la rongent ; le héros peut la réparer.
  * - Les tourelles visent seules le Rampeur éveillé le plus proche à portée.
  * Les balles passent par-dessus les constructions.
@@ -30,13 +31,23 @@ export class Structures {
   }
 
   get list() { return this.group.getChildren(); }
-  cost(type) { return this.types[type].cost; }
+  count(type) { return this.list.filter((z) => z.st.type === type).length; }
+  // Coût du prochain exemplaire (augmente avec le nombre déjà posé)
+  cost(type) {
+    const t = this.types[type];
+    return t.cost + (t.costIncreasePerBuilt || 0) * this.count(type);
+  }
+  isMaxed(type) {
+    const max = this.types[type].maxCount;
+    return max !== undefined && this.count(type) >= max;
+  }
   canAfford(type) { return this.scene.scrap.total >= this.cost(type); }
   canBuildNow() { return this.build.allowAtNight || this.scene.state === 'day'; }
 
   // ---------- Mode construction ----------
   setMode(on) {
     this.mode = on && this.canBuildNow();
+    this.cursor = null;
     [this.ghost, this.cell, this.area].forEach((o) => o.setVisible(this.mode));
     this.range.setVisible(false);
     if (this.mode) this.drawArea();
@@ -62,13 +73,21 @@ export class Structures {
     };
   }
 
+  // Position visée au doigt (coordonnées du monde) ; null = devant le héros
+  setCursor(x, y) {
+    this.cursor = { x, y };
+  }
+
   // Calcule l'emplacement visé et s'il est valide
   updatePlacement(hero, aim) {
     const t = this.types[this.selected];
-    const p = this.snap(hero.x + aim.x * this.build.placeDistance, hero.y + aim.y * this.build.placeDistance);
+    const p = this.cursor
+      ? this.snap(this.cursor.x, this.cursor.y)
+      : this.snap(hero.x + aim.x * this.build.placeDistance, hero.y + aim.y * this.build.placeDistance);
     let reason = '';
     const dGen = Phaser.Math.Distance.Between(p.x, p.y, this.base.x, this.base.y);
-    if (dGen > this.build.maxDistanceFromGenerator) reason = 'Trop loin du générateur';
+    if (this.isMaxed(this.selected)) reason = `Maximum atteint (${t.maxCount} ${t.name}s)`;
+    else if (dGen > this.build.maxDistanceFromGenerator) reason = 'Trop loin du générateur';
     else if (this.isOccupied(p.x, p.y, t.size)) reason = 'Emplacement occupé';
     else if (!this.canAfford(this.selected)) reason = 'Pas assez de ferraille';
     this.placement = { x: p.x, y: p.y, ok: !reason, reason };
@@ -137,7 +156,7 @@ export class Structures {
 
   repairCost(st) {
     const missing = (st.maxHp - st.hp) / st.maxHp;
-    return Math.max(1, Math.ceil(missing * this.cost(st.type) * this.build.repairCostRatio));
+    return Math.max(1, Math.ceil(missing * this.types[st.type].cost * this.build.repairCostRatio));
   }
 
   // Construction abîmée la plus proche du héros, à portée de réparation
