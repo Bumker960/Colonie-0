@@ -2,7 +2,12 @@
 
 Roguelite de tir et de survie en vue de dessus, pour mobile en paysage. La conception complète est dans [DESIGN.md](DESIGN.md).
 
-**Version actuelle : V0.1 — Bouger et tirer** (héros, deux joysticks, tir, Rampeurs qui arrivent).
+**Version actuelle : V0.2 — La base**
+
+- V0.1 : héros, deux joysticks, tir, Rampeurs qui arrivent.
+- V0.2 : générateur à défendre au centre de la carte, nuits successives de plus en plus dures (compteur de nuits), défaite si le héros meurt ou si le générateur est détruit, écran de fin et nouvelle partie.
+
+Les Rampeurs foncent sur le générateur, mais attaquent le héros s'il passe trop près. Une flèche au bord de l'écran indique la direction du générateur quand il est hors champ (elle devient rouge s'il est attaqué).
 
 ## Jouer
 
@@ -11,7 +16,7 @@ Roguelite de tir et de survie en vue de dessus, pour mobile en paysage. La conce
 
 ## Équilibrage
 
-Toutes les valeurs de gameplay sont dans [`src/config/balance.json`](src/config/balance.json) : vitesse du héros, cadence et dégâts du tir, vie et vitesse des Rampeurs, rythme des apparitions, taille des joysticks. Il suffit de modifier ce fichier puis de fusionner sur `main`.
+Toutes les valeurs de gameplay sont dans [`src/config/balance.json`](src/config/balance.json) : vie et vitesse du héros, vie du générateur, cadence et dégâts du tir, vie, vitesse et morsures des Rampeurs, nombre de Rampeurs par nuit et montée en difficulté (section `nights`), taille des joysticks. Il suffit de modifier ce fichier puis de fusionner sur `main`.
 
 ## Développement
 
@@ -29,7 +34,7 @@ src/
   config/balance.json     valeurs d'équilibrage
   input/VirtualJoystick.js
   scenes/BootScene.js     génération des textures (formes simples)
-  scenes/GameScene.js     boucle de jeu V0.1
+  scenes/GameScene.js     boucle de jeu (nuits, combat, défaite)
 ```
 
 Les balles et les Rampeurs sont réutilisés via des pools (aucune création d'objet pendant le jeu une fois les pools remplis).

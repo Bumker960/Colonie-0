@@ -27,6 +27,8 @@ export class VirtualJoystick {
     scene.input.on('pointerup', this.onUp, this);
     scene.input.on('pointerupoutside', this.onUp, this);
     scene.scale.on('resize', this.resetPosition, this);
+    // Le gestionnaire de redimensionnement est global : on le retire quand la scène s'arrête.
+    scene.events.once('shutdown', () => scene.scale.off('resize', this.resetPosition, this));
   }
 
   get active() { return this.pointerId !== null; }

@@ -31,6 +31,21 @@ export class BootScene extends Phaser.Scene {
     g.generateTexture('bullet', br * 2, br * 2);
     g.clear();
 
+    // Générateur : hexagone avec noyau d'énergie
+    const gr = BALANCE.generator.radius;
+    const gs = (gr + 6) * 2;
+    const hex = (r) => Array.from({ length: 6 }, (_, i) => {
+      const a = Math.PI / 3 * i + Math.PI / 6;
+      return new Phaser.Math.Vector2(gs / 2 + Math.cos(a) * r, gs / 2 + Math.sin(a) * r);
+    });
+    g.fillStyle(0x3a4b57).fillPoints(hex(gr), true);
+    g.lineStyle(4, 0x8fb3c7).strokePoints(hex(gr), true);
+    g.fillStyle(0x1d2830).fillPoints(hex(gr * 0.62), true);
+    g.fillStyle(0x5fd6ff).fillCircle(gs / 2, gs / 2, gr * 0.32);
+    g.fillStyle(0xe6fbff).fillCircle(gs / 2, gs / 2, gr * 0.14);
+    g.generateTexture('generator', gs, gs);
+    g.clear();
+
     // Tuile de sol
     g.fillStyle(0x121a21).fillRect(0, 0, 64, 64);
     g.lineStyle(1, 0x1b2731).strokeRect(0, 0, 64, 64);

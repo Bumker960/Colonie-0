@@ -1,12 +1,18 @@
 {
-  "_doc": "Colonie 0 — valeurs d'équilibrage V0.1. Distances en px (monde), temps en ms, vitesses en px/s.",
+  "_doc": "Colonie 0 — valeurs d'équilibrage V0.2. Distances en px (monde), temps en ms, vitesses en px/s.",
   "world": {
     "width": 3000,
     "height": 3000
   },
   "hero": {
+    "maxHp": 150,
     "speed": 230,
-    "radius": 18
+    "radius": 18,
+    "invulnerableMs": 700
+  },
+  "generator": {
+    "maxHp": 1000,
+    "radius": 42
   },
   "weapon": {
     "fireRateMs": 150,
@@ -25,18 +31,27 @@
     "radius": 16,
     "knockback": 120,
     "knockbackMs": 90,
-    "poolSize": 150
+    "heroAggroRadius": 170,
+    "damageToHero": 10,
+    "damageToGenerator": 5,
+    "biteCooldownMs": 800,
+    "poolSize": 200
   },
-  "spawn": {
-    "initialDelayMs": 1500,
-    "initialIntervalMs": 1600,
-    "minIntervalMs": 300,
-    "intervalDecayMs": 30,
+  "nights": {
+    "firstNightDelayMs": 2000,
+    "pauseBetweenNightsMs": 5000,
+    "rampeursFirstNight": 12,
+    "rampeursPerNight": 8,
+    "spawnIntervalFirstNightMs": 1100,
+    "spawnIntervalDecayPerNightMs": 90,
+    "spawnIntervalMinMs": 250,
     "groupSizeMin": 2,
     "groupSizeMax": 4,
     "groupSpread": 60,
-    "minDistanceFromHero": 650,
-    "maxAlive": 120
+    "hpBonusPerNight": 0.1,
+    "speedBonusPerNight": 0.03,
+    "spawnDistanceFromGenerator": 1100,
+    "maxAlive": 150
   },
   "controls": {
     "joystickRadius": 70,
