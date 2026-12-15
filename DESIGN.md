@@ -14,7 +14,7 @@ Le héros s'est écrasé sur une planète hostile (ambiance SF / post-apo). Il d
 
 ## Boucle de jeu
 
-### Le jour (court : 60 à 90 s, compte à rebours visible)
+### Le jour (très court : environ 25 s, compte à rebours visible — choix validé après test sur téléphone)
 - Le héros sort de la base pour récolter de la **ferraille** (seule ressource du jeu).
 - La ferraille s'obtient en **tirant** sur des épaves, rochers et carcasses, qui la lâchent.
 - **Ramassage automatique** : la ferraille est aspirée quand le héros passe à proximité (aimant).
