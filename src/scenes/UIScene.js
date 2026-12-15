@@ -3,7 +3,7 @@ import BALANCE from '../config/balance.json';
 import { DPR, TS } from '../display.js';
 import { VirtualJoystick } from '../input/VirtualJoystick.js';
 
-const { hero: H, generator: G, controls: C } = BALANCE;
+const { hero: H, generator: G, controls: C, structures: ST } = BALANCE;
 const FONT = 'system-ui, sans-serif';
 
 /**
@@ -34,15 +34,101 @@ export class UIScene extends Phaser.Scene {
     this.infoText = this.add.text(16, 38, '', style(14, '#b9c7cf'));
     this.heroLabel = this.add.text(0, 6, 'Héros', style(12, '#b9c7cf'));
     this.genLabel = this.add.text(0, 6, 'Générateur', style(12, '#b9c7cf'));
-    this.version = this.add.text(0, 8, 'V0.3', style(11, '#7d8f99')).setOrigin(1, 0);
+    this.version = this.add.text(0, 8, 'V0.4', style(11, '#7d8f99')).setOrigin(1, 0);
     this.scrapIcon = this.add.image(0, 0, 'scrap', 0).setScale(1.3 / TS);
     this.scrapText = this.add.text(0, 0, '0', style(20, '#ffd678')).setOrigin(1, 0.5);
     this.lastScrap = 0;
     this.bannerTitle = this.add.text(0, 0, '', style(34, '#ffffff')).setOrigin(0.5).setAlpha(0);
     this.bannerSub = this.add.text(0, 0, '', style(16, '#e8eef0')).setOrigin(0.5).setAlpha(0);
 
-    this.moveStick = new VirtualJoystick(this, 'left', C);
-    this.aimStick = new VirtualJoystick(this, 'right', C);
+    this.createButtons();
+    const blocked = (pointer) => !!this.buttonAt(pointer);
+    this.moveStick = new VirtualJoystick(this, 'left', C, blocked);
+    this.aimStick = new VirtualJoystick(this, 'right', C, blocked);
+    this.input.on('pointerdown', (pointer) => {
+      const b = this.buttonAt(pointer);
+      if (b && b.enabled) b.onTap();
+    });
+  }
+
+  // ---------- Boutons (construction, réparation) ----------
+  createButtons() {
+    this.buttons = [];
+    this.buildStatus = this.add.text(0, 0, '', this.style(13, '#ffb3a0')).setOrigin(0.5, 1);
+    const g$ = this.game$;
+    const add = (id, w, onTap) => {
+      const gfx = this.add.graphics();
+      const label = this.add.text(0, 0, '', this.style(15)).setOrigin(0.5);
+      const b = { id, w, h: 42, x: 0, y: 0, visible: false, enabled: true, selected: false, gfx, label, onTap };
+      this.buttons.push(b);
+      return b;
+    };
+    this.btn = {
+      build: add('build', 128, () => g$.toggleBuild()),
+      repair: add('repair', 128, () => g$.repairNearby()),
+      cancel: add('cancel', 46, () => g$.toggleBuild()),
+      mur: add('mur', 96, () => g$.selectBuild('mur')),
+      mitrailleuse: add('mitrailleuse', 150, () => g$.selectBuild('mitrailleuse')),
+      place: add('place', 96, () => g$.confirmBuild()),
+    };
+  }
+
+  buttonAt(pointer) {
+    const x = pointer.x / DPR;
+    const y = pointer.y / DPR;
+    return this.buttons.find((b) => b.visible && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+  }
+
+  layoutButtons(g$, W, HH) {
+    const st = g$.structures;
+    const B = this.btn;
+    const scrap = g$.scrap.total;
+    const playing = g$.state !== 'over';
+    const repairZone = playing && !st.mode ? st.repairTarget() : null;
+    const show = (b, v) => { b.visible = v; };
+
+    show(B.build, playing && !st.mode && st.canBuildNow());
+    show(B.repair, !!repairZone);
+    ['cancel', 'mur', 'mitrailleuse', 'place'].forEach((k) => show(B[k], playing && st.mode));
+
+    B.build.label.setText('🔨 Construire');
+    if (repairZone) {
+      const c = st.repairCost(repairZone.st);
+      B.repair.label.setText(`🔧 Réparer · ${c}`);
+      B.repair.enabled = scrap >= c;
+    }
+    B.cancel.label.setText('✕');
+    B.mur.label.setText(`${ST.mur.name} · ${ST.mur.cost}`);
+    B.mitrailleuse.label.setText(`${ST.mitrailleuse.name} · ${ST.mitrailleuse.cost}`);
+    B.mur.selected = st.selected === 'mur';
+    B.mitrailleuse.selected = st.selected === 'mitrailleuse';
+    B.mur.enabled = true;
+    B.mitrailleuse.enabled = true;
+    B.place.label.setText('✔ Poser');
+    B.place.enabled = st.placement.ok;
+
+    // Rangée centrée en bas de l'écran, entre les deux joysticks
+    const row = this.buttons.filter((b) => b.visible);
+    const gap = 8;
+    const total = row.reduce((sum, b) => sum + b.w, 0) + gap * (row.length - 1);
+    let x = W / 2 - total / 2;
+    row.forEach((b) => { b.x = x; b.y = HH - b.h - 12; x += b.w + gap; });
+
+    this.buttons.forEach((b) => this.drawButton(b));
+    this.buildStatus.setVisible(st.mode).setPosition(W / 2, HH - 62)
+      .setText(st.mode && !st.placement.ok ? st.placement.reason : '');
+  }
+
+  drawButton(b) {
+    const g = b.gfx.clear();
+    b.label.setVisible(b.visible);
+    if (!b.visible) return;
+    const fill = b.selected ? 0xffc857 : b.id === 'place' && b.enabled ? 0x3f9d5a : 0x1d2830;
+    g.fillStyle(fill, b.enabled ? 0.85 : 0.4).fillRoundedRect(b.x, b.y, b.w, b.h, 10);
+    g.lineStyle(2, 0xffffff, b.enabled ? 0.45 : 0.15).strokeRoundedRect(b.x, b.y, b.w, b.h, 10);
+    b.label.setPosition(b.x + b.w / 2, b.y + b.h / 2).setAlpha(b.enabled ? 1 : 0.45)
+      .setColor(b.selected ? '#1b1f14' : '#ffffff')
+      .setStroke('#0b0f14', b.selected ? 0 : 3);
   }
 
   update(time) {
@@ -98,6 +184,7 @@ export class UIScene extends Phaser.Scene {
     this.bannerTitle.setPosition(W / 2, HH * 0.3);
     this.bannerSub.setPosition(W / 2, HH * 0.3 + 34);
 
+    this.layoutButtons(g$, W, HH);
     if (g$.state === 'over' && !this.overShown) this.showGameOver(g$);
   }
 

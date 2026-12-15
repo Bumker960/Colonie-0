@@ -18,6 +18,7 @@ export class BootScene extends Phaser.Scene {
     this.makeGround();
     this.makeDecor();
     this.makeResources();
+    this.makeStructures();
     this.makeVignette();
 
     this.anims.create({
@@ -525,6 +526,62 @@ export class BootScene extends Phaser.Scene {
         RR(ctx, -8, -4, 4, 8, 1, '#d6dde2', '#1f2428', 1.3);
       }
       ctx.restore();
+    });
+  }
+
+  // ---------- Constructions ----------
+  makeStructures() {
+    const E = BootScene.ellipse;
+    const RR = BootScene.roundRect;
+    // Mur : bloc de barricade métallique de 40 px (se raccorde en ligne)
+    this.canvas('st-mur', 40, 40, (ctx) => {
+      RR(ctx, 1, 3, 38, 36, 3, 'rgba(0,0,0,0.35)');
+      RR(ctx, 1, 1, 38, 36, 3, '#6b665c', '#1e1c18', 2);
+      RR(ctx, 5, 5, 30, 28, 2, '#7d776b');
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(5, 19); ctx.lineTo(35, 19); ctx.moveTo(20, 5); ctx.lineTo(20, 33); ctx.stroke();
+      [[7, 7], [33, 7], [7, 31], [33, 31]].forEach(([x, y]) => E(ctx, x, y, 1.6, 1.6, '#c2bcb0'));
+      // Bande jaune et noire
+      ctx.save(); ctx.beginPath(); ctx.rect(5, 15, 30, 8); ctx.clip();
+      for (let x = -8; x < 40; x += 8) {
+        ctx.fillStyle = '#d9a521'; ctx.beginPath();
+        ctx.moveTo(x, 23); ctx.lineTo(x + 4, 15); ctx.lineTo(x + 8, 15); ctx.lineTo(x + 4, 23); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    });
+
+    // Tourelle : socle fixe
+    this.canvas('st-tourelle', 44, 44, (ctx) => {
+      E(ctx, 24, 25, 19, 19, 'rgba(0,0,0,0.35)');
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI / 4) * i + Math.PI / 8;
+        ctx.lineTo(22 + Math.cos(a) * 19, 22 + Math.sin(a) * 19);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#4b555e'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#1b2025'; ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const a = (Math.PI / 2) * i + Math.PI / 4;
+        E(ctx, 22 + Math.cos(a) * 14, 22 + Math.sin(a) * 14, 1.8, 1.8, '#aab4bc');
+      }
+    });
+
+    // Tourelle : tête pivotante (canons vers la droite), centrée dans une image de 64 px
+    this.canvas('st-tourelle-tete', 64, 64, (ctx) => {
+      RR(ctx, 30, 26, 28, 4, 1.5, '#2a2e33', '#111316', 1.2);
+      RR(ctx, 30, 34, 28, 4, 1.5, '#2a2e33', '#111316', 1.2);
+      RR(ctx, 54, 25, 5, 6, 1, '#111316');
+      RR(ctx, 54, 33, 5, 6, 1, '#111316');
+      RR(ctx, 19, 21, 20, 22, 5, '#6c7a44', '#1b1f14', 2);
+      RR(ctx, 22, 24, 9, 16, 3, '#7f8f52');
+      E(ctx, 32, 32, 4, 4, '#ff9a3c', '#1b1f14', 1.2);
+      RR(ctx, 15, 25, 6, 14, 2, '#3a3f45', '#1b1f14', 1.2);
+    });
+
+    // Cercle de zone de construction (pointillés)
+    this.canvas('build-cell', 40, 40, (ctx) => {
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+      ctx.strokeRect(2, 2, 36, 36);
     });
   }
 

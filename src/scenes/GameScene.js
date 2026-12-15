@@ -4,14 +4,17 @@ import { DPR, TS, circleBody } from '../display.js';
 import { buildMap } from '../world/MapBuilder.js';
 import { Resources } from '../world/Resources.js';
 import { Scrap } from '../world/Scrap.js';
+import { Structures } from '../world/Structures.js';
 
 const {
   world: W, hero: H, generator: G, weapon: WP, rampeur: R, nights: N, day: D, scrap: SC, resources: RES,
+  build: BU, structures: ST,
 } = BALANCE;
 const NO_STICK = { value: new Phaser.Math.Vector2(0, 0), force: 0, active: false };
 
 /**
- * Scène du monde : carte, héros, générateur, Rampeurs, cycle jour/nuit, ressources, ferraille et défaite.
+ * Scène du monde : carte, héros, générateur, Rampeurs, cycle jour/nuit, ressources, ferraille,
+ * constructions et défaite.
  * L'interface (joysticks, barres, messages) est dans UIScene, qui lit l'état exposé ici.
  */
 export class GameScene extends Phaser.Scene {
@@ -64,6 +67,7 @@ export class GameScene extends Phaser.Scene {
     this.resources = new Resources(this, RES, W, base);
     this.setCreatureStats(1);
     this.resources.placeInitial();
+    this.structures = new Structures(this, ST, BU, base);
 
     this.physics.add.overlap(this.bullets, this.rampeurs, this.onBulletHit, null, this);
     this.physics.add.collider(this.rampeurs, this.rampeurs);
@@ -72,10 +76,12 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(this.bullets, this.resources.group, (b, zone) => {
       if (!b.active) return;
       this.release(b);
-      this.resources.hit(zone, WP.bulletDamage);
+      this.resources.hit(zone, b.damage);
     });
     this.physics.add.collider(this.hero, this.rampeurs, (hero, r) => this.bite(r, 'hero'));
     this.physics.add.collider(this.generator, this.rampeurs, (gen, r) => this.bite(r, 'generator'));
+    this.physics.add.collider(this.hero, this.structures.group);
+    this.physics.add.collider(this.rampeurs, this.structures.group, (r, zone) => this.bite(r, 'structure', zone));
 
     // Caméra zoomée de la densité d'écran : 1 px du monde = 1 px CSS
     this.cameras.main.setZoom(DPR);
@@ -105,8 +111,15 @@ export class GameScene extends Phaser.Scene {
     this.updateShooting(time);
     this.updateBullets(time);
     this.updateRampeurs(time);
+    this.structures.update(time, delta);
     this.updateNight(time);
   }
+
+  // ---------- Construction (appelé par l'interface) ----------
+  toggleBuild() { this.structures.setMode(!this.structures.mode); }
+  selectBuild(type) { this.structures.select(type); }
+  confirmBuild() { return this.structures.confirm(); }
+  repairNearby() { return this.structures.repair(); }
 
   // ---------- Jour / nuit ----------
   // Vie et vitesse des créatures pour la nuit n (les gardiens du jour n ont celles de la nuit n)
@@ -247,7 +260,7 @@ export class GameScene extends Phaser.Scene {
     return this.aimStick.force > WP.aimDeadZone || (p.isDown && !p.wasTouch);
   }
 
-  bite(rampeur, target) {
+  bite(rampeur, target, zone) {
     const time = this.time.now;
     if (this.state === 'over' || time < rampeur.nextBite) return;
     rampeur.nextBite = time + R.biteCooldownMs;
@@ -259,6 +272,8 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.shake(90, 0.006);
       this.cameras.main.flash(120, 120, 0, 0, false);
       if (this.hero.hp <= 0) this.gameOver('Le héros est mort');
+    } else if (target === 'structure') {
+      this.structures.damage(zone, R.damageToStructure);
     } else {
       this.generator.hp = Math.max(0, this.generator.hp - R.damageToGenerator);
       this.generatorHitAt = time;
@@ -297,17 +312,23 @@ export class GameScene extends Phaser.Scene {
     const muzzle = 57; // bout du canon, en px du monde depuis le centre du soldat
     const x = ox + Math.cos(angle) * muzzle;
     const y = oy + Math.sin(angle) * muzzle;
+    this.spawnBullet(x, y, angle, WP.bulletDamage, WP.bulletSpeed, WP.bulletLifetimeMs);
+    this.muzzle.setPosition(x, y).setRotation(angle).setScale(Phaser.Math.FloatBetween(0.8, 1.2) / TS).setVisible(true);
+    this.muzzleUntil = time + 50;
+  }
+
+  // Balle tirée par le héros ou par une tourelle (pool partagé)
+  spawnBullet(x, y, angle, damage, speed, lifetimeMs) {
     const b = this.bullets.get(x, y, 'bullet');
-    if (!b) return; // pool épuisé
+    if (!b) return null; // pool épuisé
     b.setActive(true).setVisible(true).setDepth(21).setRotation(angle).setScale(1 / TS);
     b.body.enable = true;
     b.body.reset(x, y);
     circleBody(b, WP.bulletRadius);
-    b.body.setVelocity(Math.cos(angle) * WP.bulletSpeed, Math.sin(angle) * WP.bulletSpeed);
-    b.expireAt = time + WP.bulletLifetimeMs;
-
-    this.muzzle.setPosition(x, y).setRotation(angle).setScale(Phaser.Math.FloatBetween(0.8, 1.2) / TS).setVisible(true);
-    this.muzzleUntil = time + 50;
+    b.body.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
+    b.damage = damage;
+    b.expireAt = this.time.now + lifetimeMs;
+    return b;
   }
 
   updateBullets(time) {
@@ -318,14 +339,14 @@ export class GameScene extends Phaser.Scene {
 
   onBulletHit(bullet, rampeur) {
     if (!bullet.active || !rampeur.active) return;
+    const dir = Math.atan2(bullet.body.velocity.y, bullet.body.velocity.x);
     this.release(bullet);
-    rampeur.hp -= WP.bulletDamage;
+    rampeur.hp -= bullet.damage;
     if (rampeur.hp <= 0) {
       this.kill(rampeur);
       return;
     }
-    const a = Phaser.Math.Angle.Between(this.hero.x, this.hero.y, rampeur.x, rampeur.y);
-    rampeur.body.setVelocity(Math.cos(a) * R.knockback, Math.sin(a) * R.knockback);
+    rampeur.body.setVelocity(Math.cos(dir) * R.knockback, Math.sin(dir) * R.knockback);
     rampeur.stunUntil = this.time.now + R.knockbackMs;
     if (rampeur.guard && !rampeur.guard.awake) {
       rampeur.guard.awake = true; // un gardien touché se réveille
@@ -411,6 +432,7 @@ export class GameScene extends Phaser.Scene {
     if (this.state === 'over') return;
     this.state = 'over';
     this.overReason = reason;
+    this.structures.setMode(false);
     this.physics.pause();
     this.hero.setAlpha(1);
     this.hero.anims.stop();

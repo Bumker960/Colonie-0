@@ -1,5 +1,5 @@
 {
-  "_doc": "Colonie 0 — valeurs d'équilibrage V0.3. Distances en px (monde), temps en ms, vitesses en px/s.",
+  "_doc": "Colonie 0 — valeurs d'équilibrage V0.4. Distances en px (monde), temps en ms, vitesses en px/s.",
   "world": {
     "width": 3000,
     "height": 3000
@@ -35,7 +35,8 @@
     "damageToHero": 8,
     "damageToGenerator": 4,
     "biteCooldownMs": 800,
-    "poolSize": 200
+    "poolSize": 200,
+    "damageToStructure": 6
   },
   "nights": {
     "rampeursFirstNight": 10,
@@ -53,8 +54,8 @@
     "darkness": 0.5
   },
   "day": {
-    "durationMs": 75000,
-    "warningMs": 10000,
+    "durationMs": 25000,
+    "warningMs": 7000,
     "duskDarkness": 0.2
   },
   "scrap": {
@@ -117,6 +118,34 @@
     },
     "guardAggroRadius": 260,
     "guardLeashRadius": 650
+  },
+  "build": {
+    "_doc": "Construction autour du générateur, sur une grille. Le fantôme se place devant le héros.",
+    "gridSize": 40,
+    "maxDistanceFromGenerator": 440,
+    "placeDistance": 64,
+    "allowAtNight": true,
+    "repairRange": 80,
+    "repairCostRatio": 0.5
+  },
+  "structures": {
+    "mur": {
+      "name": "Mur",
+      "cost": 4,
+      "hp": 160,
+      "size": 40
+    },
+    "mitrailleuse": {
+      "name": "Mitrailleuse",
+      "cost": 20,
+      "hp": 120,
+      "size": 40,
+      "range": 280,
+      "fireRateMs": 220,
+      "damage": 6,
+      "bulletSpeed": 700,
+      "turnSpeedDeg": 360
+    }
   },
   "controls": {
     "joystickRadius": 70,

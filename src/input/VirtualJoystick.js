@@ -8,8 +8,10 @@ import { DPR } from '../display.js';
  * Les positions sont en px CSS ; les pointeurs (en px physiques) sont divisés par DPR.
  */
 export class VirtualJoystick {
-  constructor(scene, side, cfg) {
+  // isBlocked(pointer) : vrai si le doigt est posé sur un bouton de l'interface
+  constructor(scene, side, cfg, isBlocked = () => false) {
     this.scene = scene;
+    this.isBlocked = isBlocked;
     this.side = side;
     this.cfg = cfg;
     this.pointerId = null;
@@ -55,7 +57,7 @@ export class VirtualJoystick {
   }
 
   onDown(pointer) {
-    if (!pointer.wasTouch || this.active || !this.ownsPointer(pointer)) return;
+    if (!pointer.wasTouch || this.active || !this.ownsPointer(pointer) || this.isBlocked(pointer)) return;
     this.pointerId = pointer.id;
     if (this.cfg.floating) {
       this.base.setPosition(pointer.x / DPR, pointer.y / DPR);
