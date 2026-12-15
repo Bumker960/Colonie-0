@@ -1,0 +1,47 @@
+{
+  "_doc": "Colonie 0 — valeurs d'équilibrage V0.1. Distances en px (monde), temps en ms, vitesses en px/s.",
+  "world": {
+    "width": 3000,
+    "height": 3000
+  },
+  "hero": {
+    "speed": 230,
+    "radius": 18
+  },
+  "weapon": {
+    "fireRateMs": 150,
+    "bulletSpeed": 760,
+    "bulletDamage": 10,
+    "bulletLifetimeMs": 750,
+    "bulletRadius": 4,
+    "spreadDeg": 3,
+    "aimDeadZone": 0.3,
+    "poolSize": 80
+  },
+  "rampeur": {
+    "hp": 30,
+    "speed": 70,
+    "speedVariance": 0.2,
+    "radius": 16,
+    "knockback": 120,
+    "knockbackMs": 90,
+    "poolSize": 150
+  },
+  "spawn": {
+    "initialDelayMs": 1500,
+    "initialIntervalMs": 1600,
+    "minIntervalMs": 300,
+    "intervalDecayMs": 30,
+    "groupSizeMin": 2,
+    "groupSizeMax": 4,
+    "groupSpread": 60,
+    "minDistanceFromHero": 650,
+    "maxAlive": 120
+  },
+  "controls": {
+    "joystickRadius": 70,
+    "knobRadius": 30,
+    "floating": true,
+    "restAlpha": 0.35
+  }
+}
