@@ -2,7 +2,7 @@
 
 Roguelite de tir et de survie en vue de dessus, pour mobile en paysage. La conception complète est dans [DESIGN.md](DESIGN.md).
 
-**Version actuelle : V0.5 — Les bonus**
+**Version actuelle : V0.5.1 — Plein écran et appli installable**
 
 - V0.1 : héros, deux joysticks, tir, Rampeurs qui arrivent.
 - V0.2 : générateur à défendre au centre de la carte, nuits de plus en plus dures, défaite si le héros meurt ou si le générateur est détruit.
@@ -12,11 +12,14 @@ Roguelite de tir et de survie en vue de dessus, pour mobile en paysage. La conce
 
 - V0.5 : après chaque nuit survécue, le jeu se met en pause et propose 3 bonus tirés au hasard (valables pour la partie) : Tir double, Cadence +20 %, Balles perçantes, Vitesse +15 %, Grand aimant, Tourelles +25 %, Auto-réparation, Bouclier. Certains se cumulent (compteur sur la carte), les bonus actifs s'affichent en haut à droite. Nouvelle créature à partir de la nuit 2 : le Coureur, rapide et fragile, qui vise toujours le héros.
 
+- V0.5.1 : plein écran et paysage verrouillé dès le premier toucher ; le jeu s'installe comme une appli (icône sur l'écran d'accueil, lancement direct en plein écran) et fonctionne hors connexion une fois chargé.
+
 Les Rampeurs foncent sur le générateur, mais attaquent le héros s'il passe trop près. Une flèche au bord de l'écran indique la direction du générateur quand il est hors champ (elle devient rouge s'il est attaqué).
 
 ## Jouer
 
 - **Téléphone (paysage)** : pouce gauche = se déplacer, pouce droit = viser et tirer (le tir part dès que le joystick droit dépasse la zone morte). Chaque joystick apparaît là où le pouce se pose, sur sa moitié d'écran.
+- **Installer sur le téléphone (Chrome)** : ouvrir le jeu, puis toucher le bouton « 📲 Installer » en bas de l'écran (ou menu ⋮ → « Ajouter à l'écran d'accueil » / « Installer l'application »). L'icône Colonie 0 lance le jeu directement en plein écran, même sans réseau. Les mises à jour se téléchargent automatiquement à la prochaine ouverture avec du réseau.
 - **Ordinateur (test)** : ZQSD / WASD / flèches pour bouger, clic gauche maintenu pour tirer vers la souris.
 
 ## Équilibrage

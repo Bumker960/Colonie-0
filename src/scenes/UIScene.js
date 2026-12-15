@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import BALANCE from '../config/balance.json';
 import { DPR, TS } from '../display.js';
 import { VirtualJoystick } from '../input/VirtualJoystick.js';
+import { promptInstall } from '../pwa.js';
 
 const {
   hero: H, generator: G, controls: C, structures: ST, bonuses: BN,
@@ -36,7 +37,7 @@ export class UIScene extends Phaser.Scene {
     this.infoText = this.add.text(16, 38, '', style(14, '#b9c7cf'));
     this.heroLabel = this.add.text(0, 6, 'Héros', style(12, '#b9c7cf'));
     this.genLabel = this.add.text(0, 6, 'Générateur', style(12, '#b9c7cf'));
-    this.version = this.add.text(0, 8, 'V0.5', style(11, '#7d8f99')).setOrigin(1, 0);
+    this.version = this.add.text(0, 8, 'V0.5.1', style(11, '#7d8f99')).setOrigin(1, 0);
     this.scrapIcon = this.add.image(0, 0, 'scrap', 0).setScale(1.3 / TS);
     this.scrapText = this.add.text(0, 0, '0', style(20, '#ffd678')).setOrigin(1, 0.5);
     this.lastScrap = 0;
@@ -151,6 +152,7 @@ export class UIScene extends Phaser.Scene {
       return b;
     };
     this.btn = {
+      install: add('install', 118, () => promptInstall(this.game)),
       build: add('build', 128, () => g$.toggleBuild()),
       repair: add('repair', 128, () => g$.repairNearby()),
       cancel: add('cancel', 46, () => g$.toggleBuild()),
@@ -174,6 +176,8 @@ export class UIScene extends Phaser.Scene {
     const repairZone = playing && !st.mode ? st.repairTarget() : null;
     const show = (b, v) => { b.visible = v; };
 
+    show(B.install, playing && !st.mode && !!this.registry.get('canInstall'));
+    B.install.label.setText('📲 Installer');
     show(B.build, playing && !st.mode && st.canBuildNow());
     show(B.repair, !!repairZone);
     ['cancel', 'mur', 'mitrailleuse', 'place'].forEach((k) => show(B[k], playing && st.mode));

@@ -3,6 +3,7 @@ import { DPR } from './display.js';
 import { BootScene } from './scenes/BootScene.js';
 import { GameScene } from './scenes/GameScene.js';
 import { UIScene } from './scenes/UIScene.js';
+import { setupPwa } from './pwa.js';
 
 const size = () => ({ w: Math.round(window.innerWidth * DPR), h: Math.round(window.innerHeight * DPR) });
 const { w, h } = size();
@@ -28,3 +29,5 @@ window.addEventListener('resize', () => {
   window.__game.scale.resize(s.w, s.h);
   window.__game.scale.setZoom(1 / DPR);
 });
+
+setupPwa(window.__game);
