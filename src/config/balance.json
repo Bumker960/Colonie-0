@@ -5,17 +5,17 @@
     "height": 3000
   },
   "hero": {
-    "maxHp": 150,
+    "maxHp": 200,
     "speed": 230,
     "radius": 18,
-    "invulnerableMs": 700
+    "invulnerableMs": 900
   },
   "generator": {
-    "maxHp": 1000,
+    "maxHp": 1200,
     "radius": 42
   },
   "weapon": {
-    "fireRateMs": 150,
+    "fireRateMs": 130,
     "bulletSpeed": 760,
     "bulletDamage": 10,
     "bulletLifetimeMs": 750,
@@ -31,25 +31,25 @@
     "radius": 16,
     "knockback": 120,
     "knockbackMs": 90,
-    "heroAggroRadius": 170,
-    "damageToHero": 10,
-    "damageToGenerator": 5,
+    "heroAggroRadius": 150,
+    "damageToHero": 8,
+    "damageToGenerator": 4,
     "biteCooldownMs": 800,
     "poolSize": 200
   },
   "nights": {
     "firstNightDelayMs": 2000,
-    "pauseBetweenNightsMs": 5000,
-    "rampeursFirstNight": 12,
-    "rampeursPerNight": 8,
-    "spawnIntervalFirstNightMs": 1100,
-    "spawnIntervalDecayPerNightMs": 90,
-    "spawnIntervalMinMs": 250,
-    "groupSizeMin": 2,
-    "groupSizeMax": 4,
+    "pauseBetweenNightsMs": 6000,
+    "rampeursFirstNight": 10,
+    "rampeursPerNight": 6,
+    "spawnIntervalFirstNightMs": 1400,
+    "spawnIntervalDecayPerNightMs": 70,
+    "spawnIntervalMinMs": 300,
+    "groupSizeMin": 1,
+    "groupSizeMax": 3,
     "groupSpread": 60,
-    "hpBonusPerNight": 0.1,
-    "speedBonusPerNight": 0.03,
+    "hpBonusPerNight": 0.07,
+    "speedBonusPerNight": 0.02,
     "spawnDistanceFromGenerator": 1100,
     "maxAlive": 150
   },
